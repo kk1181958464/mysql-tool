@@ -13,7 +13,6 @@ import { SqlStatementScanner } from '../../shared/sql-splitter'
 import * as logger from '../utils/logger'
 import type { QueryResult, QueryResultSet, QueryStatementResult } from '../../shared/types/query'
 
-const STMT_KEYWORDS = /^(?:CREATE|INSERT|DROP|ALTER|LOCK|UNLOCK|SET|DELETE|UPDATE|REPLACE|SELECT|WITH|CALL|TRUNCATE|USE|GRANT|REVOKE|COMMIT|ROLLBACK|START\s+TRANSACTION|BEGIN|SHOW|DESCRIBE|DESC|EXPLAIN|ANALYZE|OPTIMIZE|RENAME)\s/i
 const PARSE_CHUNK_SIZE = 256 * 1024
 const IMPORT_INSERT_BATCH_MAX_STATEMENTS = 500
 const IMPORT_INSERT_BATCH_MAX_SQL_LENGTH = 4 * 1024 * 1024
@@ -91,13 +90,7 @@ function cancelScriptConnection(connectionId: string, conn: mysql.Connection): v
     destroy()
     return
   }
-  let pool: mysql.Pool | null = null
-  try { pool = connectionManager.getPool(connectionId) } catch { pool = null }
-  if (!pool) {
-    destroy()
-    return
-  }
-  pool.query(`KILL QUERY ${Number(threadId)}`).catch(() => {}).finally(destroy)
+  void connectionManager.killThread(connectionId, threadId).finally(destroy)
 }
 
 function getRunningScriptKey(connectionId: string, executionId?: string): string {
@@ -143,13 +136,13 @@ function parseBatchableInsert(stmt: string): BatchableInsertStatement | null {
   }
 }
 
-function buildInsertBatchUnit(pending: ExecutionStatement[], parsed: BatchableInsertStatement): ExecutionUnit {
-  const values = pending
-    .map((item) => parseBatchableInsert(item.sql)?.valuesSql)
-    .filter((value): value is string => Boolean(value))
-
+function buildInsertBatchUnit(
+  pending: ExecutionStatement[],
+  parsed: BatchableInsertStatement,
+  valuesSqlList: string[],
+): ExecutionUnit {
   return {
-    sql: `${parsed.head} VALUES ${values.join(', ')}`,
+    sql: `${parsed.head} VALUES ${valuesSqlList.join(', ')}`,
     statements: pending,
     batchedInsert: pending.length > 1,
   }
@@ -158,13 +151,15 @@ function buildInsertBatchUnit(pending: ExecutionStatement[], parsed: BatchableIn
 function buildExecutionUnits(statements: string[], maxSqlLength = IMPORT_INSERT_BATCH_MAX_SQL_LENGTH): ExecutionUnit[] {
   const units: ExecutionUnit[] = []
   let pendingInsert: ExecutionStatement[] = []
+  let pendingValuesSql: string[] = []
   let pendingParsed: BatchableInsertStatement | null = null
   let pendingSqlLength = 0
 
   const flushPendingInsert = () => {
     if (!pendingParsed || !pendingInsert.length) return
-    units.push(buildInsertBatchUnit(pendingInsert, pendingParsed))
+    units.push(buildInsertBatchUnit(pendingInsert, pendingParsed, pendingValuesSql))
     pendingInsert = []
+    pendingValuesSql = []
     pendingParsed = null
     pendingSqlLength = 0
   }
@@ -192,6 +187,7 @@ function buildExecutionUnits(statements: string[], maxSqlLength = IMPORT_INSERT_
     }
 
     pendingInsert.push(statement)
+    pendingValuesSql.push(parsed.valuesSql)
     pendingSqlLength += parsed.valuesSql.length + 2
   })
 
@@ -322,6 +318,9 @@ async function executeStatement(conn: mysql.Connection, stmt: string, index: num
       error: null,
     }
   } catch (error: any) {
+    if (cancelledConnections.has(conn)) {
+      throw new Error('查询已取消')
+    }
     return {
       index,
       sql: stmt,
@@ -590,41 +589,35 @@ export async function executeSqlFile(
   let firstError: string | undefined
   let statementIndex = 0
   let pendingInserts: ExecutionStatement[] = []
+  let pendingValuesSql: string[] = []
   let pendingParsed: BatchableInsertStatement | null = null
   let pendingSqlLength = 0
   let maxBatchSqlLength = IMPORT_INSERT_BATCH_MAX_SQL_LENGTH
 
-  const executeStatements = async (statements: ExecutionStatement[]) => {
-    if (!statements.length) return true
-    const units = options?.optimizeInserts ? buildExecutionUnits(statements.map((item) => item.sql), maxBatchSqlLength) : statements.map((statement) => ({
-      sql: statement.sql,
-      statements: [statement],
-      batchedInsert: false,
-    } satisfies ExecutionUnit))
-
-    for (const unit of units) {
-      if (cancelledConnections.has(conn)) throw new Error('任务已取消')
-      const unitResults = await executeUnit(conn, unit)
-      for (const result of unitResults) {
-        executed += 1
-        if (result.success) {
-          imported += result.affectedRows || 0
-        } else {
-          errors += 1
-          firstError ||= result.error || 'SQL 执行失败'
-        }
+  const runUnit = async (unit: ExecutionUnit) => {
+    if (cancelledConnections.has(conn)) throw new Error('任务已取消')
+    const unitResults = await executeUnit(conn, unit)
+    for (const result of unitResults) {
+      executed += 1
+      if (result.success) {
+        imported += result.affectedRows || 0
+      } else {
+        errors += 1
+        firstError ||= result.error || 'SQL 执行失败'
       }
-      if (options?.stopOnError && unitResults.some((item) => !item.success)) return false
     }
+    if (options?.stopOnError && unitResults.some((item) => !item.success)) return false
     return true
   }
 
   const flushPendingInserts = async () => {
-    const batch = pendingInserts
+    if (!pendingParsed || !pendingInserts.length) return true
+    const unit = buildInsertBatchUnit(pendingInserts, pendingParsed, pendingValuesSql)
     pendingInserts = []
+    pendingValuesSql = []
     pendingParsed = null
     pendingSqlLength = 0
-    return executeStatements(batch)
+    return runUnit(unit)
   }
 
   const enqueueStatement = async (sql: string) => {
@@ -637,7 +630,7 @@ export async function executeSqlFile(
     if (!parsed) {
       const ok = await flushPendingInserts()
       if (!ok) return false
-      return executeStatements([statement])
+      return runUnit({ sql: statement.sql, statements: [statement], batchedInsert: false })
     }
 
     const projectedLength = pendingSqlLength + parsed.valuesSql.length + 2
@@ -654,6 +647,7 @@ export async function executeSqlFile(
     }
 
     pendingInserts.push(statement)
+    pendingValuesSql.push(parsed.valuesSql)
     pendingSqlLength += parsed.valuesSql.length + 2
     return true
   }

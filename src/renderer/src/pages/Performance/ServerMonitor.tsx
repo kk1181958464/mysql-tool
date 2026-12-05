@@ -39,16 +39,17 @@ const ServerMonitor: React.FC<Props> = ({ active = true }) => {
   const connId = useConnectionStore((s) => s.activeConnectionId)
   const db = useAppStore((s) => s.selectedDatabase)
 
-  const loadingRef = useRef(false)
+  const requestIdRef = useRef(0)
   const load = useCallback(async () => {
-    if (!active || !connId || loadingRef.current) return
-    loadingRef.current = true
+    if (!active || !connId) return
+    const reqId = ++requestIdRef.current
     setLoading(true)
     setLoadError(null)
     try {
       const [procRes, varRes, statRes, innoRes] = await Promise.all([
         api.perf.processList(connId), api.perf.variables(connId), api.perf.status(connId), api.perf.innodbStatus(connId),
       ])
+      if (requestIdRef.current !== reqId) return
       setProcesses(Array.isArray(procRes) ? procRes : [])
       const vars = toNameValueList(varRes)
       setVariables(vars)
@@ -62,7 +63,11 @@ const ServerMonitor: React.FC<Props> = ({ active = true }) => {
         threads: parseInt(findStat('Threads_running')),
         bufferPool: `${(parseInt(findStat('Innodb_buffer_pool_pages_data')) / Math.max(1, parseInt(findStat('Innodb_buffer_pool_pages_total'))) * 100).toFixed(1)}%`,
       })
-    } catch (e) { setLoadError(getErrorMessage(e, '加载失败')) } finally { loadingRef.current = false; setLoading(false) }
+    } catch (e) {
+      if (requestIdRef.current === reqId) setLoadError(getErrorMessage(e, '加载失败'))
+    } finally {
+      if (requestIdRef.current === reqId) setLoading(false)
+    }
   }, [active, connId])
 
   useEffect(() => {

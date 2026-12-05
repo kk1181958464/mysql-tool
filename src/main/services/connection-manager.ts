@@ -46,8 +46,6 @@ type HeartbeatBatchStats = {
   timeouts: number
 }
 
-function reportHeartbeatMetric(_name: string, _value: number, _tags?: Record<string, unknown>): void {}
-
 function getHeartbeatTimerDelayMs(): number {
   return heartbeatIntervalSeconds * 1000
 }
@@ -77,19 +75,35 @@ function stopHeartbeatScheduler(reason: string): void {
 async function runHeartbeatForConnection(id: string): Promise<void> {
   let timeoutTimer: NodeJS.Timeout | null = null
   let timedOut = false
-  const work = ensureConnection(id).then(async (conn) => {
+  let activeConn: mysql.PoolConnection | null = null
+
+  const work = (async () => {
+    const conn = await getConnection(id)
     if (timedOut) {
-      conn.destroy()
+      try { conn.destroy() } catch { /* ignore */ }
       return
     }
+    activeConn = conn
     try {
       await conn.query('SELECT 1')
+      if (timedOut) {
+        try { conn.destroy() } catch { /* ignore */ }
+        return
+      }
+      activeConn = null
       conn.release()
     } catch (err) {
-      conn.destroy()
+      activeConn = null
+      try { conn.destroy() } catch { /* ignore */ }
+      if (timedOut) return
+      if (isConnectionLostError(err)) {
+        logger.warn(`Heartbeat detected lost connection for ${id}, recreating pool`)
+        await reconnect(id, err)
+        return
+      }
       throw err
     }
-  })
+  })()
   work.catch(() => {})
 
   try {
@@ -98,6 +112,10 @@ async function runHeartbeatForConnection(id: string): Promise<void> {
       new Promise<never>((_, reject) => {
         timeoutTimer = setTimeout(() => {
           timedOut = true
+          if (activeConn) {
+            try { activeConn.destroy() } catch { /* ignore */ }
+            activeConn = null
+          }
           reject(new Error(`heartbeat timeout after ${heartbeatQueryTimeoutMs}ms (${id})`))
         }, heartbeatQueryTimeoutMs)
       }),
@@ -153,34 +171,15 @@ function applyHeartbeatAutoTune(stats: HeartbeatBatchStats): void {
   const timeoutRate = stats.timeouts / stats.checked
 
   if (stats.timeouts > 0 || failureRate >= 0.4 || timeoutRate >= 0.25) {
-    const prevConcurrency = heartbeatMaxConcurrency
-    const prevTimeout = heartbeatQueryTimeoutMs
-
     heartbeatMaxConcurrency = normalizeHeartbeatConcurrency(Math.max(HEARTBEAT_CONCURRENCY_MIN, Math.floor(heartbeatMaxConcurrency / 2)))
     heartbeatQueryTimeoutMs = normalizeHeartbeatTimeoutMs(Math.round(heartbeatQueryTimeoutMs * 1.25))
     heartbeatStableTicks = 0
-
-    if (prevConcurrency !== heartbeatMaxConcurrency || prevTimeout !== heartbeatQueryTimeoutMs) {
-      reportHeartbeatMetric('heartbeat.autotune.adjust', 1, {
-        reason: 'degrade',
-        failed: stats.failed,
-        timeouts: stats.timeouts,
-        checked: stats.checked,
-        concurrencyBefore: prevConcurrency,
-        concurrencyAfter: heartbeatMaxConcurrency,
-        timeoutBefore: prevTimeout,
-        timeoutAfter: heartbeatQueryTimeoutMs,
-      })
-    }
     return
   }
 
   if (stats.failed === 0 && stats.timeouts === 0) {
     heartbeatStableTicks += 1
     if (heartbeatStableTicks >= 3) {
-      const prevConcurrency = heartbeatMaxConcurrency
-      const prevTimeout = heartbeatQueryTimeoutMs
-
       heartbeatMaxConcurrency = normalizeHeartbeatConcurrency(Math.min(heartbeatBaseConcurrency, heartbeatMaxConcurrency + 1))
       heartbeatQueryTimeoutMs = normalizeHeartbeatTimeoutMs(
         heartbeatQueryTimeoutMs > heartbeatBaseTimeoutMs
@@ -188,17 +187,6 @@ function applyHeartbeatAutoTune(stats: HeartbeatBatchStats): void {
           : heartbeatQueryTimeoutMs
       )
       heartbeatStableTicks = 0
-
-      if (prevConcurrency !== heartbeatMaxConcurrency || prevTimeout !== heartbeatQueryTimeoutMs) {
-        reportHeartbeatMetric('heartbeat.autotune.adjust', 1, {
-          reason: 'recover',
-          checked: stats.checked,
-          concurrencyBefore: prevConcurrency,
-          concurrencyAfter: heartbeatMaxConcurrency,
-          timeoutBefore: prevTimeout,
-          timeoutAfter: heartbeatQueryTimeoutMs,
-        })
-      }
     }
   } else {
     heartbeatStableTicks = 0
@@ -216,25 +204,12 @@ async function runHeartbeatTick(): Promise<void> {
   }
 
   heartbeatRunning = true
-  const tickStart = performance.now()
-  const tickTs = Date.now()
 
   try {
     const ids = Array.from(pools.keys())
     const stats = await runHeartbeatInBatches(ids)
     applyHeartbeatAutoTune(stats)
-    const elapsed = performance.now() - tickStart
-
-
-    reportHeartbeatMetric('heartbeat.tick_ms', elapsed, {
-      checked: stats.checked,
-      failed: stats.failed,
-      timeouts: stats.timeouts,
-      intervalSec: heartbeatIntervalSeconds,
-      concurrency: heartbeatMaxConcurrency,
-      timeoutMs: heartbeatQueryTimeoutMs,
-      autoTuneEnabled: heartbeatAutoTuneEnabled,
-    })  } finally {
+  } finally {
     heartbeatRunning = false
   }
 }
@@ -349,12 +324,16 @@ function buildConnectionOptions(config: ConnectionConfig, overrideHost?: string,
     },
   }
   if (config.sslEnabled) {
-    opts.ssl = {
+    const sslOpts: Record<string, unknown> = {
       ca: readPem(config.sslCa, 'CA 证书'),
       cert: readPem(config.sslCert, '客户端证书'),
       key: readPem(config.sslKey, '客户端密钥'),
       rejectUnauthorized: config.sslMode === 'VERIFY_CA' || config.sslMode === 'VERIFY_IDENTITY',
     }
+    if (config.sslMode === 'VERIFY_CA') {
+      sslOpts.checkServerIdentity = () => undefined
+    }
+    opts.ssl = sslOpts as mysql.SslOptions
   }
   return opts
 }
@@ -388,19 +367,60 @@ function createConnectionError(message: string, code: string, cause?: unknown): 
   return err
 }
 
+export async function killThread(connectionId: string, threadId: number, timeoutMs = 1500): Promise<void> {
+  const numericId = Number(threadId)
+  if (!Number.isInteger(numericId) || numericId <= 0) return
+  const config = connectionConfigs.get(connectionId)
+  const endpoint = endpoints.get(connectionId)
+  if (!config || !endpoint) return
+
+  let killer: mysql.Connection | null = null
+  let timer: NodeJS.Timeout | null = null
+  try {
+    const opts = buildConnectionOptions(config, endpoint.host, endpoint.port)
+    opts.connectTimeout = Math.min(timeoutMs, opts.connectTimeout || timeoutMs)
+    const killWork = (async () => {
+      killer = await mysql.createConnection(opts)
+      await killer.query(`KILL QUERY ${numericId}`)
+    })()
+    await Promise.race([
+      killWork,
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, timeoutMs)
+      }),
+    ])
+  } catch {
+    // 忽略 KILL QUERY 失败，调用方会继续销毁本地连接
+  } finally {
+    if (timer) clearTimeout(timer)
+    if (killer) {
+      try { (killer as mysql.Connection).destroy() } catch { /* ignore */ }
+    }
+  }
+}
+
 export function isConnectionLostError(err: unknown): boolean {
   const e = err as ConnectionLikeError | undefined
   const code = String(e?.code || '')
   const message = String(e?.message || '').toLowerCase()
 
-  if (['PROTOCOL_CONNECTION_LOST', 'ECONNRESET', 'ETIMEDOUT', 'PROTOCOL_SEQUENCE_TIMEOUT', 'ER_SERVER_SHUTDOWN'].includes(code)) {
+  if ([
+    'PROTOCOL_CONNECTION_LOST',
+    'ECONNRESET',
+    'EPIPE',
+    'ECONNREFUSED',
+    'ETIMEDOUT',
+    'PROTOCOL_SEQUENCE_TIMEOUT',
+    'PROTOCOL_PACKETS_OUT_OF_ORDER',
+    'ER_SERVER_SHUTDOWN',
+  ].includes(code)) {
     return true
   }
 
   return message.includes('connection lost')
     || message.includes('server closed the connection')
     || message.includes('cannot enqueue query after fatal error')
-    || message.includes('read econreset')
+    || message.includes('read econnreset')
 }
 
 function getSavedConfig(id: string): ConnectionConfig | null {
@@ -418,6 +438,7 @@ function getSavedConfig(id: string): ConnectionConfig | null {
 
 export async function connect(config: ConnectionConfig): Promise<ConnectionStatus> {
   const startedAt = Date.now()
+  const generation = disconnectGenerations.get(config.id) ?? 0
   let tunnel: { localPort: number; close: () => void } | null = null
   let pool: mysql.Pool | null = null
   let conn: mysql.PoolConnection | null = null
@@ -427,7 +448,12 @@ export async function connect(config: ConnectionConfig): Promise<ConnectionStatu
     let port = config.port
 
     if (config.sshEnabled) {
-      tunnel = await createTunnel(config)
+      tunnel = await createTunnel(config, {
+        onUnexpectedClose: () => {
+          logger.warn(`[connection-manager] SSH tunnel dropped for ${config.id}, closing pool`)
+          void closeResources(config.id)
+        },
+      })
       host = '127.0.0.1'
       port = tunnel.localPort
     }
@@ -447,6 +473,16 @@ export async function connect(config: ConnectionConfig): Promise<ConnectionStatu
     } finally {
       conn.release()
       conn = null
+    }
+
+    if ((disconnectGenerations.get(config.id) ?? 0) !== generation) {
+      try { await pool.end() } catch { /* ignore */ }
+      if (tunnel) {
+        try { tunnel.close() } catch { /* ignore */ }
+      }
+      pool = null
+      tunnel = null
+      return { id: config.id, connected: false, error: '连接已断开' }
     }
 
     const previousPool = pools.get(config.id)

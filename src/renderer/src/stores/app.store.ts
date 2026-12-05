@@ -148,106 +148,59 @@ export const useAppStore = create<AppState>((set) => ({
 
 void (async () => {
   try {
-    const saved = await api.store.getSettings(HEARTBEAT_SETTING_KEY)
-    if (saved === null) {
-      await useAppStore.getState().setHeartbeatIntervalSeconds(savedHeartbeatInterval)
-    } else {
-      const normalized = normalizeHeartbeatSeconds(saved)
-      localStorage.setItem(HEARTBEAT_SETTING_KEY, String(normalized))
-      useAppStore.setState({ heartbeatIntervalSeconds: normalized })
+    const [
+      savedInterval,
+      savedTimeout,
+      savedConcurrency,
+      savedAutoTune,
+      savedRows,
+      savedPagination,
+    ] = await Promise.all([
+      api.store.getSettings(HEARTBEAT_SETTING_KEY).catch(() => null),
+      api.store.getSettings(HEARTBEAT_TIMEOUT_SETTING_KEY).catch(() => null),
+      api.store.getSettings(HEARTBEAT_CONCURRENCY_SETTING_KEY).catch(() => null),
+      api.store.getSettings(HEARTBEAT_AUTOTUNE_SETTING_KEY).catch(() => null),
+      api.store.getSettings(TABLE_ROWS_PER_PAGE_SETTING_KEY).catch(() => null),
+      api.store.getSettings(PAGINATION_MODE_SETTING_KEY).catch(() => null),
+    ])
 
-      if (String(normalized) !== saved) {
-        await api.store.saveSettings(HEARTBEAT_SETTING_KEY, String(normalized))
+    const patch: Partial<AppState> = {}
+    const persistTasks: Promise<unknown>[] = []
+
+    const syncSetting = <T extends string | number | boolean>(
+      key: string,
+      saved: string | null,
+      fallback: T,
+      normalize: (v: unknown) => T,
+      apply: (v: T) => void,
+    ) => {
+      if (saved === null) {
+        localStorage.setItem(key, String(fallback))
+        apply(fallback)
+        persistTasks.push(api.store.saveSettings(key, String(fallback)).catch(() => {}))
+      } else {
+        const normalized = normalize(saved)
+        localStorage.setItem(key, String(normalized))
+        apply(normalized)
+        if (String(normalized) !== saved) {
+          persistTasks.push(api.store.saveSettings(key, String(normalized)).catch(() => {}))
+        }
       }
     }
-  } catch (error) {
-    if (import.meta.env.DEV) console.warn('[app.store] load heartbeat setting failed', error)
-  }
 
-  try {
-    const saved = await api.store.getSettings(HEARTBEAT_TIMEOUT_SETTING_KEY)
-    if (saved === null) {
-      await useAppStore.getState().setHeartbeatTimeoutMs(savedHeartbeatTimeoutMs)
-    } else {
-      const normalized = normalizeHeartbeatTimeoutMs(saved)
-      localStorage.setItem(HEARTBEAT_TIMEOUT_SETTING_KEY, String(normalized))
-      useAppStore.setState({ heartbeatTimeoutMs: normalized })
+    syncSetting(HEARTBEAT_SETTING_KEY, savedInterval, savedHeartbeatInterval, normalizeHeartbeatSeconds, (v) => { patch.heartbeatIntervalSeconds = v })
+    syncSetting(HEARTBEAT_TIMEOUT_SETTING_KEY, savedTimeout, savedHeartbeatTimeoutMs, normalizeHeartbeatTimeoutMs, (v) => { patch.heartbeatTimeoutMs = v })
+    syncSetting(HEARTBEAT_CONCURRENCY_SETTING_KEY, savedConcurrency, savedHeartbeatConcurrency, normalizeHeartbeatConcurrency, (v) => { patch.heartbeatMaxConcurrency = v })
+    syncSetting(HEARTBEAT_AUTOTUNE_SETTING_KEY, savedAutoTune, savedHeartbeatAutoTuneEnabled, normalizeHeartbeatAutoTuneEnabled, (v) => { patch.heartbeatAutoTuneEnabled = v })
+    syncSetting(TABLE_ROWS_PER_PAGE_SETTING_KEY, savedRows, savedRowsPerPage, normalizeTableRowsPerPage, (v) => { patch.rowsPerPage = v })
+    syncSetting(PAGINATION_MODE_SETTING_KEY, savedPagination, savedPaginationMode, normalizePaginationMode, (v) => { patch.paginationMode = v })
 
-      if (String(normalized) !== saved) {
-        await api.store.saveSettings(HEARTBEAT_TIMEOUT_SETTING_KEY, String(normalized))
-      }
+    useAppStore.setState(patch)
+    if (persistTasks.length) {
+      await Promise.allSettled(persistTasks)
     }
   } catch (error) {
-    if (import.meta.env.DEV) console.warn('[app.store] load heartbeat timeout setting failed', error)
-  }
-
-  try {
-    const saved = await api.store.getSettings(HEARTBEAT_CONCURRENCY_SETTING_KEY)
-    if (saved === null) {
-      await useAppStore.getState().setHeartbeatMaxConcurrency(savedHeartbeatConcurrency)
-    } else {
-      const normalized = normalizeHeartbeatConcurrency(saved)
-      localStorage.setItem(HEARTBEAT_CONCURRENCY_SETTING_KEY, String(normalized))
-      useAppStore.setState({ heartbeatMaxConcurrency: normalized })
-
-      if (String(normalized) !== saved) {
-        await api.store.saveSettings(HEARTBEAT_CONCURRENCY_SETTING_KEY, String(normalized))
-      }
-    }
-  } catch (error) {
-    if (import.meta.env.DEV) console.warn('[app.store] load heartbeat concurrency setting failed', error)
-  }
-
-  try {
-    const saved = await api.store.getSettings(HEARTBEAT_AUTOTUNE_SETTING_KEY)
-    if (saved === null) {
-      await useAppStore.getState().setHeartbeatAutoTuneEnabled(savedHeartbeatAutoTuneEnabled)
-    } else {
-      const normalized = normalizeHeartbeatAutoTuneEnabled(saved)
-      localStorage.setItem(HEARTBEAT_AUTOTUNE_SETTING_KEY, String(normalized))
-      useAppStore.setState({ heartbeatAutoTuneEnabled: normalized })
-
-      if (String(normalized) !== saved) {
-        await api.store.saveSettings(HEARTBEAT_AUTOTUNE_SETTING_KEY, String(normalized))
-      }
-    }
-  } catch (error) {
-    if (import.meta.env.DEV) console.warn('[app.store] load heartbeat auto-tune setting failed', error)
-  }
-
-  try {
-    const saved = await api.store.getSettings(TABLE_ROWS_PER_PAGE_SETTING_KEY)
-    if (saved === null) {
-      await useAppStore.getState().setRowsPerPage(savedRowsPerPage)
-    } else {
-      const normalized = normalizeTableRowsPerPage(saved)
-      localStorage.setItem(TABLE_ROWS_PER_PAGE_SETTING_KEY, String(normalized))
-      useAppStore.setState({ rowsPerPage: normalized })
-
-      if (String(normalized) !== saved) {
-        await api.store.saveSettings(TABLE_ROWS_PER_PAGE_SETTING_KEY, String(normalized))
-      }
-    }
-  } catch (error) {
-    if (import.meta.env.DEV) console.warn('[app.store] load rows per page setting failed', error)
-  }
-
-  try {
-    const saved = await api.store.getSettings(PAGINATION_MODE_SETTING_KEY)
-    if (saved === null) {
-      await useAppStore.getState().setPaginationMode(savedPaginationMode)
-      return
-    }
-
-    const normalized = normalizePaginationMode(saved)
-    localStorage.setItem(PAGINATION_MODE_SETTING_KEY, normalized)
-    useAppStore.setState({ paginationMode: normalized })
-
-    if (normalized !== saved) {
-      await api.store.saveSettings(PAGINATION_MODE_SETTING_KEY, normalized)
-    }
-  } catch (error) {
-    if (import.meta.env.DEV) console.warn('[app.store] load pagination mode setting failed', error)
+    if (import.meta.env.DEV) console.warn('[app.store] load settings failed', error)
   }
 })()
 

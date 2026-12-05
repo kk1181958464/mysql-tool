@@ -9,3 +9,4 @@ CLAUDE.md
 .claude/
 *.sql
 /*.png
+*.tsbuildinfo

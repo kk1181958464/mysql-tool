@@ -8,7 +8,68 @@ const INDEX_METHODS = new Set(['BTREE', 'HASH'])
 const FK_ACTIONS = new Set(['RESTRICT', 'CASCADE', 'SET NULL', 'NO ACTION', 'SET DEFAULT'])
 const QUOTED_VALUE = "'(?:[^'\\\\]|\\\\.|'')*'"
 const LIST_VALUES = new RegExp(`^\\s*${QUOTED_VALUE}(?:\\s*,\\s*${QUOTED_VALUE})*\\s*$`)
-const COLUMN_TYPE_PATTERN = /^[A-Za-z]+(?:\s*\([\s\S]*\))?(?:\s+(?:unsigned|signed|zerofill))*$/i
+const QUOTED_DEFAULT_LITERAL = new RegExp(`^${QUOTED_VALUE}$`, 's')
+const SAFE_DEFAULT_EXPRESSION = /^(?:NULL|CURRENT_TIMESTAMP(?:\(\d*\))?|NOW\(\d*\)|LOCALTIME(?:STAMP)?(?:\(\d*\))?|CURRENT_DATE|CURRENT_TIME|TRUE|FALSE)$/i
+const NUMERIC_DEFAULT_LITERAL = /^[+-]?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i
+const BIT_OR_HEX_DEFAULT_LITERAL = /^(?:b'[01]*'|0x[0-9a-f]+|x'[0-9a-f]*')$/i
+const COLUMN_TYPE_SCALAR_PATTERN = /^[A-Za-z]+(?:\s*\(\s*\d+(?:\s*,\s*\d+)?\s*\))?(?:\s+(?:unsigned|signed|zerofill))*$/i
+const COLUMN_TYPE_LIST_PATTERN = new RegExp(`^(?:ENUM|SET)\\s*\\(\\s*${QUOTED_VALUE}(?:\\s*,\\s*${QUOTED_VALUE})*\\s*\\)$`, 'i')
+
+function isSafeParenthesizedDefault(expr: string): boolean {
+  if (!expr.startsWith('(') || !expr.endsWith(')')) return false
+  let depth = 0
+  let inSQ = false
+  let inDQ = false
+  let inBT = false
+  for (let i = 0; i < expr.length; i += 1) {
+    const ch = expr[i]
+    const next = expr[i + 1]
+    if (inSQ) {
+      if (ch === "'" && next === "'") { i += 1; continue }
+      if (ch === '\\') { i += 1; continue }
+      if (ch === "'") inSQ = false
+      continue
+    }
+    if (inDQ) {
+      if (ch === '"' && next === '"') { i += 1; continue }
+      if (ch === '\\') { i += 1; continue }
+      if (ch === '"') inDQ = false
+      continue
+    }
+    if (inBT) {
+      if (ch === '`') inBT = false
+      continue
+    }
+    if (ch === ';') return false
+    if ((ch === '-' && next === '-') || ch === '#' || (ch === '/' && next === '*')) return false
+    if (ch === "'") { inSQ = true; continue }
+    if (ch === '"') { inDQ = true; continue }
+    if (ch === '`') { inBT = true; continue }
+    if (ch === '(') depth += 1
+    else if (ch === ')') {
+      depth -= 1
+      if (depth < 0) return false
+      if (depth === 0 && i < expr.length - 1) return false
+    }
+  }
+  return depth === 0 && !inSQ && !inDQ && !inBT
+}
+
+function validateDefaultValue(raw: string): string {
+  if (!raw) return ''
+  const trimmed = raw.trim()
+  if (!trimmed) return ''
+  if (
+    QUOTED_DEFAULT_LITERAL.test(trimmed) ||
+    SAFE_DEFAULT_EXPRESSION.test(trimmed) ||
+    NUMERIC_DEFAULT_LITERAL.test(trimmed) ||
+    BIT_OR_HEX_DEFAULT_LITERAL.test(trimmed) ||
+    isSafeParenthesizedDefault(trimmed)
+  ) {
+    return trimmed
+  }
+  throw new Error('默认值格式无效，请使用合法字面量、单引号字符串或括号表达式')
+}
 
 function object(value: unknown, label: string): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(`${label}必须是对象`)
@@ -33,8 +94,7 @@ function enumValue<T extends string>(value: unknown, allowed: Set<string>, label
 
 function column(value: unknown): ColumnDesign {
   const v = object(value, '字段')
-  const defaultValue = text(v.defaultValue, '默认值', 1024)
-  if (/;|--|#|\/\*/.test(defaultValue)) throw new Error('默认值包含不允许的 SQL 分隔符或注释')
+  const defaultValue = validateDefaultValue(text(v.defaultValue, '默认值', 1024))
   const type = enumValue<string>(v.type, COLUMN_TYPES, '字段类型')
   const isList = type === 'ENUM' || type === 'SET'
   const length = text(v.length, '字段长度', isList ? 65535 : 32)
@@ -46,7 +106,9 @@ function column(value: unknown): ColumnDesign {
   }
   if (decimals && !/^\d+$/.test(decimals)) throw new Error('小数位数必须是整数')
   const columnType = v.columnType === undefined || v.columnType === '' ? undefined : text(v.columnType, '原字段类型', 65535)
-  if (columnType && !COLUMN_TYPE_PATTERN.test(columnType)) throw new Error('原字段类型格式无效')
+  if (columnType && !(isList ? COLUMN_TYPE_LIST_PATTERN.test(columnType) : COLUMN_TYPE_SCALAR_PATTERN.test(columnType))) {
+    throw new Error('原字段类型格式无效')
+  }
   const collation = v.collation === undefined || v.collation === null || v.collation === '' ? undefined : text(v.collation, '字段排序规则', 64)
   if (collation && !/^[A-Za-z0-9_]+$/.test(collation)) throw new Error('字段排序规则格式无效')
   const originalName = v.originalName === undefined || v.originalName === '' ? undefined : validateIdentifier(v.originalName, '原字段名')

@@ -2,7 +2,8 @@ import Database from 'better-sqlite3'
 import { app } from 'electron'
 import * as path from 'path'
 import * as logger from '../utils/logger'
-import { encryptPassword, decryptPassword } from '../utils/crypto'
+import { encryptPassword, decryptPassword, isEncryptedSecret } from '../utils/crypto'
+import { isInlineKey } from '../utils/connection-secrets'
 import type { ConnectionConfig, ConnectionSavePayload } from '../../shared/types/connection'
 import type { QueryHistoryItem, Snippet } from '../../shared/types/query'
 import type { BackupRecord, BackupSchedule } from '../../shared/types/table-design'
@@ -12,6 +13,9 @@ let db: Database.Database
 const pendingHistoryQueue: Array<Omit<QueryHistoryItem, 'id'>> = []
 let historyFlushTimer: NodeJS.Timeout | null = null
 const HISTORY_FLUSH_DELAY_MS = 200
+const HISTORY_FLUSH_MAX_BACKOFF_MS = 10000
+const MAX_PENDING_HISTORY_QUEUE = 10000
+let historyFlushDelayMs = HISTORY_FLUSH_DELAY_MS
 const QUERY_HISTORY_MAX_PER_CONNECTION = 5000
 const QUERY_HISTORY_SQL_TEXT_MAX_LENGTH = 20000
 const QUERY_HISTORY_ERROR_MAX_LENGTH = 2000
@@ -21,6 +25,7 @@ export function init() {
   logger.info(`Initializing local store at ${dbPath}`)
   db = new Database(dbPath)
   db.pragma('journal_mode = WAL')
+  db.pragma('busy_timeout = 5000')
   createTables()
   migrateTables()
 }
@@ -159,9 +164,14 @@ function flushPendingHistory(): void {
       }
     })
     tx(batch)
+    historyFlushDelayMs = HISTORY_FLUSH_DELAY_MS
   } catch (error) {
     logger.warn('Failed to flush query history queue', error)
-    pendingHistoryQueue.unshift(...batch)
+    const availableSlots = Math.max(0, MAX_PENDING_HISTORY_QUEUE - pendingHistoryQueue.length)
+    if (availableSlots > 0) {
+      pendingHistoryQueue.unshift(...batch.slice(-availableSlots))
+    }
+    historyFlushDelayMs = Math.min(historyFlushDelayMs * 2, HISTORY_FLUSH_MAX_BACKOFF_MS)
   }
 }
 
@@ -174,7 +184,7 @@ function scheduleHistoryFlush(): void {
     if (pendingHistoryQueue.length > 0) {
       scheduleHistoryFlush()
     }
-  }, HISTORY_FLUSH_DELAY_MS)
+  }, historyFlushDelayMs)
 }
 
 export function flushLocalStoreQueues(): void {
@@ -185,13 +195,36 @@ export function flushLocalStoreQueues(): void {
   flushPendingHistory()
 }
 
+export function closeLocalStore(): void {
+  flushLocalStoreQueues()
+  if (db && db.open) {
+    try {
+      db.close()
+    } catch (error) {
+      logger.warn('Failed to close local store', error)
+    }
+  }
+}
+
 function safeDecrypt(value: string, id: string): string {
+  if (!value) return ''
   try {
     return decryptPassword(value)
   } catch (err) {
-    logger.warn(`[local-store] 无法解密连接 ${id} 的已保存密码，需要重新输入：${(err as Error).message}`)
+    logger.warn(`[local-store] 无法解密连接 ${id} 的已保存凭据，需要重新输入：${(err as Error).message}`)
     return ''
   }
+}
+
+function safeDecryptInlineSecret(value: string, id: string): string {
+  if (!value) return ''
+  if (!isEncryptedSecret(value)) return value
+  return safeDecrypt(value, id)
+}
+
+function encryptInlineSecret(value: string): string {
+  if (!value) return ''
+  return isInlineKey(value) ? encryptPassword(value) : value
 }
 
 function rowToConnection(row: any): ConnectionConfig {
@@ -201,6 +234,8 @@ function rowToConnection(row: any): ConnectionConfig {
     password: safeDecrypt(row.password, row.id),
     sshPassword: safeDecrypt(row.sshPassword, row.id),
     sshPassphrase: safeDecrypt(row.sshPassphrase, row.id),
+    sshPrivateKey: safeDecryptInlineSecret(row.sshPrivateKey ?? '', row.id),
+    sslKey: safeDecryptInlineSecret(row.sslKey ?? '', row.id),
     sslEnabled: intToBool(row.sslEnabled),
     sshEnabled: intToBool(row.sshEnabled),
   }
@@ -226,6 +261,8 @@ export const connections = {
       password: encryptPassword(conn.password),
       sshPassword: encryptPassword(conn.sshPassword),
       sshPassphrase: encryptPassword(conn.sshPassphrase),
+      sshPrivateKey: encryptInlineSecret(conn.sshPrivateKey),
+      sslKey: encryptInlineSecret(conn.sslKey),
       sslEnabled: boolToInt(conn.sslEnabled),
       sshEnabled: boolToInt(conn.sshEnabled),
       createdAt: now,
@@ -233,24 +270,42 @@ export const connections = {
     })
   },
   delete(id: string) {
+    for (let i = pendingHistoryQueue.length - 1; i >= 0; i -= 1) {
+      if (pendingHistoryQueue[i].connectionId === id) {
+        pendingHistoryQueue.splice(i, 1)
+      }
+    }
     db.transaction(() => {
       db.prepare('DELETE FROM connections WHERE id = ?').run(id)
       db.prepare('DELETE FROM query_history WHERE connectionId = ?').run(id)
+      db.prepare('DELETE FROM backup_records WHERE connectionId = ?').run(id)
+      db.prepare('DELETE FROM backup_schedules WHERE connectionId = ?').run(id)
     })()
   },
 }
 
 export const queryHistory = {
   getByConnection(connectionId: string, limit = 100, offset = 0): QueryHistoryItem[] {
+    if (pendingHistoryQueue.some((item) => item.connectionId === connectionId)) {
+      flushPendingHistory()
+    }
     return db.prepare('SELECT * FROM query_history WHERE connectionId = ? ORDER BY id DESC LIMIT ? OFFSET ?')
       .all(connectionId, limit, offset)
       .map((r: any) => ({ ...r, isSuccess: intToBool(r.isSuccess), isSlow: intToBool(r.isSlow) }))
   },
   save(item: Omit<QueryHistoryItem, 'id'>) {
+    if (pendingHistoryQueue.length >= MAX_PENDING_HISTORY_QUEUE) {
+      pendingHistoryQueue.shift()
+    }
     pendingHistoryQueue.push(item)
     scheduleHistoryFlush()
   },
   clearByConnection(connectionId: string) {
+    for (let i = pendingHistoryQueue.length - 1; i >= 0; i -= 1) {
+      if (pendingHistoryQueue[i].connectionId === connectionId) {
+        pendingHistoryQueue.splice(i, 1)
+      }
+    }
     db.prepare('DELETE FROM query_history WHERE connectionId = ?').run(connectionId)
   },
 }
@@ -291,9 +346,17 @@ export const backupRecords = {
   delete(id: string) {
     db.prepare('DELETE FROM backup_records WHERE id = ?').run(id)
   },
+  markStaleRunningFailed() {
+    db.prepare("UPDATE backup_records SET status = 'failed' WHERE status = 'running'").run()
+  },
 }
 
 export const backupSchedules = {
+  getAllActive(): BackupSchedule[] {
+    return db.prepare('SELECT * FROM backup_schedules WHERE isActive = 1 ORDER BY createdAt DESC')
+      .all()
+      .map((r: any) => ({ ...r, compress: intToBool(r.compress), isActive: intToBool(r.isActive) }))
+  },
   getByConnection(connectionId: string): BackupSchedule[] {
     return db.prepare('SELECT * FROM backup_schedules WHERE connectionId = ? ORDER BY createdAt DESC')
       .all(connectionId)

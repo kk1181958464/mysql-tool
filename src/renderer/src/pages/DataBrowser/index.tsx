@@ -1,4 +1,5 @@
 import React from 'react'
+import './DataBrowser.css'
 import { Button, Tooltip } from '../../components/ui'
 import { ReloadOutlined, TableOutlined, EditOutlined, DatabaseOutlined, CodeOutlined } from '@ant-design/icons'
 import { TableData } from './TableData'

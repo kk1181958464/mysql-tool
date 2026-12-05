@@ -28,7 +28,6 @@ export default defineConfig({
             if (id.includes('@ant-design/icons')) return 'vendor-icons'
             if (/node_modules[\/](?:react|react-dom|scheduler)[\/]/.test(id)) return 'vendor-react'
             if (id.includes('zustand')) return 'vendor-state'
-            if (id.includes('lodash') || id.includes('dayjs') || id.includes('xlsx')) return 'vendor-utils'
             return 'vendor'
           },
         },

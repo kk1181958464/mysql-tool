@@ -38,16 +38,14 @@ interface Props {
 }
 
 export default function SettingsModal({ open, onClose }: Props) {
-  const {
-    themeMode,
-    setThemeMode,
-    accentColor,
-    setAccentColor,
-    rowsPerPage,
-    setRowsPerPage,
-    paginationMode,
-    setPaginationMode,
-  } = useAppStore()
+  const themeMode = useAppStore((s) => s.themeMode)
+  const setThemeMode = useAppStore((s) => s.setThemeMode)
+  const accentColor = useAppStore((s) => s.accentColor)
+  const setAccentColor = useAppStore((s) => s.setAccentColor)
+  const rowsPerPage = useAppStore((s) => s.rowsPerPage)
+  const setRowsPerPage = useAppStore((s) => s.setRowsPerPage)
+  const paginationMode = useAppStore((s) => s.paginationMode)
+  const setPaginationMode = useAppStore((s) => s.setPaginationMode)
   const [rowsPerPageInput, setRowsPerPageInput] = useState(String(rowsPerPage))
 
   useEffect(() => {

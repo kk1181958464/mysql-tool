@@ -3,7 +3,7 @@ import { Modal, Input, Button, Space, Tag, Select, Empty, Popconfirm } from '../
 import { PlusOutlined, DeleteOutlined, EditOutlined } from '@ant-design/icons'
 import { api } from '../../utils/ipc'
 import type { Snippet } from '../../../../shared/types/query'
-import { v4 as uuid } from 'uuid'
+const uuid = () => crypto.randomUUID()
 
 interface Props {
   open: boolean

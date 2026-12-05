@@ -66,8 +66,22 @@ const TREE_SKELETON_WIDTHS = [62, 48, 74, 55, 40, 68]
 export default function ConnectionTree({ filterText = '' }: Props) {
   const activeConnectionId = useConnectionStore((s) => s.activeConnectionId)
   const connectionStatuses = useConnectionStore((s) => s.connectionStatuses)
-  const { databases, tables, databaseOpenStates, loadDatabases, loadTables, loadingDatabases, isDatabaseOpen, setDatabaseOpen, clearDatabaseData } = useDatabaseStore()
-  const { addDataTab, addDesignTab, addQueryTab, addObjectsTab, renameTable: renameTableInTabs, tabs: mainTabs, removeTabsByIds, clearQueryDatabaseByConnectionAndDb } = useTabStore()
+  const databases = useDatabaseStore((s) => s.databases)
+  const tables = useDatabaseStore((s) => s.tables)
+  const databaseOpenStates = useDatabaseStore((s) => s.databaseOpenStates)
+  const loadDatabases = useDatabaseStore((s) => s.loadDatabases)
+  const loadTables = useDatabaseStore((s) => s.loadTables)
+  const loadingDatabases = useDatabaseStore((s) => s.loadingDatabases)
+  const isDatabaseOpen = useDatabaseStore((s) => s.isDatabaseOpen)
+  const setDatabaseOpen = useDatabaseStore((s) => s.setDatabaseOpen)
+  const clearDatabaseData = useDatabaseStore((s) => s.clearDatabaseData)
+  const addDataTab = useTabStore((s) => s.addDataTab)
+  const addDesignTab = useTabStore((s) => s.addDesignTab)
+  const addQueryTab = useTabStore((s) => s.addQueryTab)
+  const addObjectsTab = useTabStore((s) => s.addObjectsTab)
+  const renameTableInTabs = useTabStore((s) => s.renameTable)
+  const removeTabsByIds = useTabStore((s) => s.removeTabsByIds)
+  const clearQueryDatabaseByConnectionAndDb = useTabStore((s) => s.clearQueryDatabaseByConnectionAndDb)
   const selectedDatabase = useAppStore((s) => s.selectedDatabase)
   const setSelectedDatabase = useAppStore((s) => s.setSelectedDatabase)
   const [expandedKeysByConnection, setExpandedKeysByConnection] = useState<Record<string, string[]>>({})
@@ -159,16 +173,12 @@ export default function ConnectionTree({ filterText = '' }: Props) {
     const handleScroll = () => setContextMenu(null)
     const handleGlobalClose = () => setContextMenu(null)
     window.addEventListener('pointerdown', handlePointerDownCapture, true)
-    document.addEventListener('mousedown', handlePointerDownCapture, true)
     document.addEventListener('scroll', handleScroll, true)
     window.addEventListener('app:close-context-menus', handleGlobalClose as EventListener)
-    document.addEventListener('app:close-context-menus', handleGlobalClose as EventListener)
     return () => {
       window.removeEventListener('pointerdown', handlePointerDownCapture, true)
-      document.removeEventListener('mousedown', handlePointerDownCapture, true)
       document.removeEventListener('scroll', handleScroll, true)
       window.removeEventListener('app:close-context-menus', handleGlobalClose as EventListener)
-      document.removeEventListener('app:close-context-menus', handleGlobalClose as EventListener)
     }
   }, [])
 
@@ -316,6 +326,7 @@ export default function ConnectionTree({ filterText = '' }: Props) {
       ? (dbs.find((d) => d.name !== dbName && databaseOpenStates[`${activeConnectionId}:${d.name}`] === true)?.name ?? null)
       : null
 
+    const mainTabs = useTabStore.getState().tabs
     const tabIdsToClose = mainTabs
       .filter((tab) =>
         tab.connectionId === activeConnectionId &&
@@ -430,7 +441,7 @@ export default function ConnectionTree({ filterText = '' }: Props) {
       ensureDatabaseOpen(dbName)
       setSelectedDatabase(dbName)
       // 如果已有对象 tab，切换到对应数据库
-      if (activeConnectionId && mainTabs.some(t => t.type === 'objects')) {
+      if (activeConnectionId && useTabStore.getState().tabs.some(t => t.type === 'objects')) {
         addObjectsTab(activeConnectionId, dbName)
       }
     }
@@ -592,7 +603,7 @@ export default function ConnectionTree({ filterText = '' }: Props) {
     try {
       await api.query.execute(activeConnectionId, `DROP DATABASE ${quoteId(dbName)}`)
 
-      const tabIdsToClose = mainTabs
+      const tabIdsToClose = useTabStore.getState().tabs
         .filter((tab) =>
           tab.connectionId === activeConnectionId &&
           tab.database === dbName &&
@@ -630,7 +641,7 @@ export default function ConnectionTree({ filterText = '' }: Props) {
     try {
       const { dbName, tableName } = deleteTableConfirm
       await api.query.execute(activeConnectionId, `DROP TABLE ${quoteId(dbName)}.${quoteId(tableName)}`)
-      removeTabsByIds(mainTabs
+      removeTabsByIds(useTabStore.getState().tabs
         .filter((tab) => tab.connectionId === activeConnectionId && tab.database === dbName
           && (tab.type === 'data' || tab.type === 'design') && (tab as { table?: string | null }).table === tableName)
         .map((tab) => tab.id))

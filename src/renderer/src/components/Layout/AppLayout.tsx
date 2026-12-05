@@ -30,9 +30,9 @@ const COLLAPSED_NAV = [
 ]
 
 export default function AppLayout() {
-  const { sidebarCollapsed, toggleSidebar, selectedDatabase } = useAppStore()
-  const { addQueryTab, addToolTab } = useTabStore()
-  const { activeConnectionId } = useConnectionStore()
+  const sidebarCollapsed = useAppStore((s) => s.sidebarCollapsed)
+  const toggleSidebar = useAppStore((s) => s.toggleSidebar)
+  const activeConnectionId = useConnectionStore((s) => s.activeConnectionId)
   const sidebarPanelRef = useRef<ImperativePanelHandle>(null)
   const [sidebarAnimating, setSidebarAnimating] = useState(false)
   const [lockedSidebarWidth, setLockedSidebarWidth] = useState<number | null>(null)
@@ -68,7 +68,8 @@ export default function AppLayout() {
   }
 
   const handleNewQuery = () => {
-    addQueryTab(activeConnectionId || undefined, selectedDatabase || undefined)
+    const selectedDatabase = useAppStore.getState().selectedDatabase
+    useTabStore.getState().addQueryTab(activeConnectionId || undefined, selectedDatabase || undefined)
   }
 
   return (
@@ -121,7 +122,7 @@ export default function AppLayout() {
                   <button
                     key={item.key}
                     className="content-nav-btn"
-                    onClick={() => addToolTab(item.key)}
+                    onClick={() => useTabStore.getState().addToolTab(item.key)}
                   >
                     {item.icon}
                     <span>{item.label}</span>

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import './ConnectionManager.css'
 import { Button, Modal } from '../../components/ui'
 import { ConnectionList } from './ConnectionList'
 import { ConnectionForm } from './ConnectionForm'
@@ -16,7 +17,7 @@ export const ConnectionManager: React.FC<Props> = ({ open, onClose, initialEditi
   const [previewColor, setPreviewColor] = useState<string | null>(null)
   const [previewIcon, setPreviewIcon] = useState<string | null>(null)
   const [formKey, setFormKey] = useState(0)
-  const { loadConnections } = useConnectionStore()
+  const loadConnections = useConnectionStore((s) => s.loadConnections)
 
   useEffect(() => {
     if (open) {

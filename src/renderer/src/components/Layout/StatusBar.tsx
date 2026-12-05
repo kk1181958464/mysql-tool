@@ -1,34 +1,30 @@
 import { useConnectionStore } from '../../stores/connection.store'
-import { useEditorStore } from '../../stores/editor.store'
 import { useAppStore } from '../../stores/app.store'
-import { useTabStore } from '../../stores/tab.store'
+import { useTabStore, type QueryTab } from '../../stores/tab.store'
+
+const PAGE_LABELS: Record<string, string> = {
+  query: '查询编辑器',
+  data: '数据浏览',
+  design: '表设计',
+  performance: '性能分析',
+  'import-export': '导入导出',
+  objects: '对象管理',
+  backup: '备份恢复',
+}
 
 export default function StatusBar() {
   const activeConnectionId = useConnectionStore((s) => s.activeConnectionId)
-  const connections = useConnectionStore((s) => s.connections)
-  const statuses = useConnectionStore((s) => s.connectionStatuses)
-  const activeTabId = useEditorStore((s) => s.activeTabId)
-  const tabs = useEditorStore((s) => s.tabs)
-  const { selectedDatabase } = useAppStore()
-  const mainTabs = useTabStore((s) => s.tabs)
-  const mainActiveTabId = useTabStore((s) => s.activeTabId)
-  const currentTab = mainTabs.find(t => t.id === mainActiveTabId)
+  const conn = useConnectionStore((s) => (s.activeConnectionId ? s.connections.find((c) => c.id === s.activeConnectionId) : undefined))
+  const status = useConnectionStore((s) => (s.activeConnectionId ? s.connectionStatuses[s.activeConnectionId] : null))
+  const selectedDatabase = useAppStore((s) => s.selectedDatabase)
+  const currentTabType = useTabStore((s) => s.tabs.find((t) => t.id === s.activeTabId)?.type || '')
+  const currentQueryResult = useTabStore((s) => {
+    const active = s.tabs.find((t) => t.id === s.activeTabId)
+    return active?.type === 'query' ? (active as QueryTab).result : null
+  })
 
-  const conn = connections.find((c) => c.id === activeConnectionId)
-  const status = activeConnectionId ? statuses[activeConnectionId] : null
   const connected = status?.connected ?? false
-  const activeTab = tabs.find((t) => t.id === activeTabId)
-  const result = activeTab?.result
-
-  const PAGE_LABELS: Record<string, string> = {
-    query: '查询编辑器',
-    data: '数据浏览',
-    design: '表设计',
-    performance: '性能分析',
-    'import-export': '导入导出',
-    objects: '对象管理',
-    backup: '备份恢复',
-  }
+  const result = currentQueryResult
 
   return (
     <div className="status-bar">
@@ -54,7 +50,7 @@ export default function StatusBar() {
       )}
 
       <div className="status-section">
-        <span className="status-label">{PAGE_LABELS[currentTab?.type || ''] || ''}</span>
+        <span className="status-label">{PAGE_LABELS[currentTabType] || ''}</span>
       </div>
 
       <div className="status-spacer" />

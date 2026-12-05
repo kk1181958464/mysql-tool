@@ -3,6 +3,7 @@ import {
   findTopLevelKeyword,
   findFirstTopLevelKeyword,
   hasTopLevelStatementSeparator,
+  endsInsideLineComment,
 } from './sql-cursor'
 
 export const DEFAULT_RESULT_ROW_LIMIT = 5000
@@ -49,8 +50,9 @@ export function applyResultRowLimit(
   }
 
   const core = stmt.trim().replace(/;+\s*$/, '').trim()
+  const separator = endsInsideLineComment(core) ? '\n' : ' '
   return {
-    sql: `${core} LIMIT ${limit}`,
+    sql: `${core}${separator}LIMIT ${limit}`,
     limited: true,
     limit,
   }

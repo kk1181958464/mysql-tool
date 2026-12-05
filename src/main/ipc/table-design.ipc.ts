@@ -16,11 +16,29 @@ type BatchUpdateItem = {
 function buildWhereClause(where: Record<string, any>) {
   const entries = Object.entries(where)
   if (entries.length === 0) {
-    throw new Error('缺少 WHERE 条件，已拒绝执行批量操作')
+    throw new Error('缺少 WHERE 条件，已拒绝执行数据变更操作')
+  }
+  const clauses: string[] = []
+  const values: unknown[] = []
+  for (const [col, val] of entries) {
+    if (val === null || val === undefined) {
+      clauses.push(`${quoteId(col)} IS NULL`)
+    } else {
+      clauses.push(`${quoteId(col)} = ?`)
+      values.push(val)
+    }
   }
   return {
-    clause: entries.map(([c]) => `${quoteId(c)} = ?`).join(' AND '),
-    values: entries.map(([, v]) => v),
+    clause: clauses.join(' AND '),
+    values,
+  }
+}
+
+async function safeRollback(conn: { rollback: () => Promise<void> }) {
+  try {
+    await conn.rollback()
+  } catch {
+    // 保留原始业务异常，避免连接已断时 rollback 报错覆盖主异常
   }
 }
 
@@ -106,9 +124,9 @@ export function registerTableDesignIPC() {
     const validDb = validateIdentifier(db, '数据库名')
     const validTable = validateIdentifier(table, '表名')
     const sets = Object.keys(validData).map(c => `${quoteId(c)} = ?`).join(', ')
-    const wheres = Object.keys(validWhere).map(c => `${quoteId(c)} = ?`).join(' AND ')
-    const values = [...Object.values(validData), ...Object.values(validWhere)]
-    const sql = `UPDATE ${quoteId(validTable)} SET ${sets} WHERE ${wheres}`
+    const { clause: wheres, values: whereValues } = buildWhereClause(validWhere)
+    const values = [...Object.values(validData), ...whereValues]
+    const sql = `UPDATE ${quoteId(validTable)} SET ${sets} WHERE ${wheres} LIMIT 1`
     const conn = await connectionManager.getConnection(validateConnectionId(connId))
     try {
       await conn.query(`USE ${quoteId(validDb)}`)
@@ -123,12 +141,11 @@ export function registerTableDesignIPC() {
     const validWhere = validateDataRecord(where, 'WHERE 条件')
     const validDb = validateIdentifier(db, '数据库名')
     const validTable = validateIdentifier(table, '表名')
-    const wheres = Object.keys(validWhere).map(c => `${quoteId(c)} = ?`).join(' AND ')
-    const values = Object.values(validWhere)
+    const { clause: wheres, values } = buildWhereClause(validWhere)
     const conn = await connectionManager.getConnection(validateConnectionId(connId))
     try {
       await conn.query(`USE ${quoteId(validDb)}`)
-      const [result] = await conn.query(`DELETE FROM ${quoteId(validTable)} WHERE ${wheres}`, values)
+      const [result] = await conn.query(`DELETE FROM ${quoteId(validTable)} WHERE ${wheres} LIMIT 1`, values)
       return result
     } finally {
       conn.release()
@@ -157,7 +174,7 @@ export function registerTableDesignIPC() {
       await conn.commit()
       return result
     } catch (err) {
-      await conn.rollback()
+      await safeRollback(conn)
       throw err
     } finally {
       conn.release()
@@ -185,7 +202,7 @@ export function registerTableDesignIPC() {
       await conn.commit()
       return { affectedRows }
     } catch (err) {
-      await conn.rollback()
+      await safeRollback(conn)
       throw err
     } finally {
       conn.release()
@@ -210,7 +227,7 @@ export function registerTableDesignIPC() {
       await conn.commit()
       return { affectedRows }
     } catch (err) {
-      await conn.rollback()
+      await safeRollback(conn)
       throw err
     } finally {
       conn.release()

@@ -99,6 +99,7 @@ export function findTopLevelKeyword(
     }
 
     if (ch === '-' && next === '-') { inLC = true; i += 1; continue }
+    if (ch === '#') { inLC = true; continue }
     if (ch === '/' && next === '*') { inBC = true; i += 1; continue }
     if (ch === "'") { inSQ = true; continue }
     if (ch === '"') { inDQ = true; continue }
@@ -180,6 +181,7 @@ export function hasTopLevelStatementSeparator(sql: string): boolean {
     }
 
     if (ch === '-' && next === '-') { inLC = true; i += 1; continue }
+    if (ch === '#') { inLC = true; continue }
     if (ch === '/' && next === '*') { inBC = true; i += 1; continue }
     if (ch === "'") { inSQ = true; continue }
     if (ch === '"') { inDQ = true; continue }
@@ -190,4 +192,55 @@ export function hasTopLevelStatementSeparator(sql: string): boolean {
   }
 
   return false
+}
+
+/**
+ * 检查 SQL 结尾是否仍处于单行注释（-- 或 #）之中，
+ * 用于在末尾追加 LIMIT 等子句时决定是否先换行。
+ */
+export function endsInsideLineComment(sql: string): boolean {
+  let inSQ = false
+  let inDQ = false
+  let inBT = false
+  let inLC = false
+  let inBC = false
+
+  for (let i = 0; i < sql.length; i += 1) {
+    const ch = sql[i]
+    const next = sql[i + 1]
+
+    if (inLC) {
+      if (ch === '\n') inLC = false
+      continue
+    }
+    if (inBC) {
+      if (ch === '*' && next === '/') { inBC = false; i += 1 }
+      continue
+    }
+    if (inSQ) {
+      if (ch === "'" && next === "'") { i += 1; continue }
+      if (ch === '\\') { i += 1; continue }
+      if (ch === "'") inSQ = false
+      continue
+    }
+    if (inDQ) {
+      if (ch === '"' && next === '"') { i += 1; continue }
+      if (ch === '\\') { i += 1; continue }
+      if (ch === '"') inDQ = false
+      continue
+    }
+    if (inBT) {
+      if (ch === '`') inBT = false
+      continue
+    }
+
+    if (ch === '-' && next === '-') { inLC = true; i += 1; continue }
+    if (ch === '#') { inLC = true; continue }
+    if (ch === '/' && next === '*') { inBC = true; i += 1; continue }
+    if (ch === "'") { inSQ = true; continue }
+    if (ch === '"') { inDQ = true; continue }
+    if (ch === '`') { inBT = true; continue }
+  }
+
+  return inLC
 }

@@ -63,12 +63,15 @@ async function resolveExportFilePath(sender: Electron.WebContents, filePath: str
   const defaultName = suggested
     ? (path.extname(suggested) ? suggested : `${suggested}.${config.ext}`)
     : `export_${Date.now()}.${config.ext}`
-  const win = BrowserWindow.fromWebContents(sender) || undefined
-  const result = await (dialog.showSaveDialog as any)(win, {
+  const win = BrowserWindow.fromWebContents(sender)
+  const saveOptions = {
     title: '导出数据',
     defaultPath: defaultName,
     filters: config.filters,
-  })
+  }
+  const result = win
+    ? await dialog.showSaveDialog(win, saveOptions)
+    : await dialog.showSaveDialog(saveOptions)
   if (result.canceled || !result.filePath) return null
   grantFileAccess(sender, 'write', result.filePath)
   return result.filePath
@@ -79,12 +82,6 @@ function validateFilePath(filePath: unknown, allowedExts: Set<string>): string {
   const ext = path.extname(validPath).toLowerCase()
   if (!allowedExts.has(ext)) {
     throw new Error(`不允许的文件类型: ${ext}`)
-  }
-
-  const normalized = path.resolve(validPath)
-  const normalizedInput = path.resolve(path.normalize(validPath))
-  if (normalized !== normalizedInput) {
-    throw new Error('非法文件路径')
   }
   return validPath
 }

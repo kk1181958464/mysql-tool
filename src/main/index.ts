@@ -36,7 +36,7 @@ async function cleanupBeforeQuit(): Promise<void> {
     try {
       await connectionManager.disconnectAll()
     } finally {
-      localStore.flushLocalStoreQueues()
+      localStore.closeLocalStore()
       tray?.destroy()
       tray = null
     }
@@ -160,9 +160,14 @@ function createWindow() {
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   mainWindow.webContents.on('will-navigate', (event, url) => {
     const allowedUrl = process.env.VITE_DEV_SERVER_URL
-    const allowed = allowedUrl
-      ? new URL(url).origin === new URL(allowedUrl).origin
-      : url.split('#')[0] === pathToFileURL(path.join(__dirname, '../renderer/index.html')).href
+    let allowed = false
+    try {
+      allowed = allowedUrl
+        ? new URL(url).origin === new URL(allowedUrl).origin
+        : url.split('#')[0] === pathToFileURL(path.join(__dirname, '../renderer/index.html')).href
+    } catch {
+      allowed = false
+    }
     if (!allowed) {
       event.preventDefault()
       logger.warn(`[security] Blocked renderer navigation to ${url}`)
@@ -186,13 +191,17 @@ function createWindow() {
     mainWindow = null
   })
 
-  mainWindow.on('maximize', () => mainWindow?.webContents.send('win:maximized', true))
-  mainWindow.on('unmaximize', () => mainWindow?.webContents.send('win:maximized', false))
+  mainWindow.on('maximize', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('win:maximized', true)
+  })
+  mainWindow.on('unmaximize', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('win:maximized', false)
+  })
 
-  // 生产环境禁用 Ctrl+R 刷新功能
+  // 生产环境禁用 Ctrl+R / Ctrl+Shift+R / F5 刷新功能
   if (!process.env.VITE_DEV_SERVER_URL) {
     mainWindow.webContents.on('before-input-event', (event, input) => {
-      if (input.key === 'r' && (input.control || input.meta)) {
+      if ((input.key.toLowerCase() === 'r' && (input.control || input.meta)) || input.key === 'F5') {
         event.preventDefault()
       }
     })
@@ -212,7 +221,17 @@ process.on('unhandledRejection', (reason) => {
   logger.error('[main] unhandled rejection', reason)
 })
 
+const gotSingleInstanceLock = app.requestSingleInstanceLock()
+if (!gotSingleInstanceLock) {
+  app.quit()
+} else {
+  app.on('second-instance', () => {
+    showAndFocusMainWindow()
+  })
+}
+
 app.whenReady().then(() => {
+  if (!gotSingleInstanceLock) return
   logger.info('App starting...')
   session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => callback(permission === 'clipboard-sanitized-write'))
   localStore.init()
@@ -256,7 +275,9 @@ app.whenReady().then(() => {
   scheduleStartupUpdateCheck()
 
   nativeTheme.on('updated', () => {
-    mainWindow?.webContents.send('native-theme-changed', nativeTheme.shouldUseDarkColors)
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('native-theme-changed', nativeTheme.shouldUseDarkColors)
+    }
   })
 
   app.on('activate', () => {

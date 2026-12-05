@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState, useRef } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { Tabs, Table, Tag, Button, Space, Dropdown, Empty, Spin } from '../../components/ui'
 import { DownloadOutlined, CheckCircleOutlined, WarningOutlined, CloseCircleOutlined } from '@ant-design/icons'
 import { useTabStore, QueryTab } from '../../stores/tab.store'
@@ -7,17 +7,41 @@ import { reportPerfMetric } from '../../utils/perf'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { describeError } from '../../utils/error-info'
 import type { QueryHistoryItem, QueryStatementResult } from '../../../../shared/types/query'
-import tableTransformWorker from '../../workers/table-transform.worker?worker'
 import { mysqlTypeName } from '../../utils/mysql-type-name'
 
 interface Props {
   tabId: string
 }
 
-const RESULT_VIRTUAL_THRESHOLD = 1000
+const RESULT_VIRTUAL_THRESHOLD = 100
 const HISTORY_VIRTUAL_THRESHOLD = 12
-const RESULT_WORKER_THRESHOLD = 5000
 const QUERY_SLOW_HINT_SECONDS = 8
+
+const ResultRunningView: React.FC<{ startedAt: number | null }> = React.memo(({ startedAt }) => {
+  const [elapsedMs, setElapsedMs] = useState(0)
+
+  useEffect(() => {
+    if (!startedAt) {
+      setElapsedMs(0)
+      return
+    }
+    const update = () => setElapsedMs(Date.now() - startedAt)
+    update()
+    const timer = window.setInterval(update, 500)
+    return () => window.clearInterval(timer)
+  }, [startedAt])
+
+  const runningSeconds = Math.max(0, Math.floor(elapsedMs / 1000))
+  const showSlowQueryHint = runningSeconds >= QUERY_SLOW_HINT_SECONDS
+  return (
+    <div style={{ textAlign: 'center', padding: 40 }}>
+      <Spin tip={showSlowQueryHint ? `长查询执行中 ${runningSeconds}s` : `执行中 ${runningSeconds}s`} />
+      <div style={{ marginTop: 12, color: showSlowQueryHint ? 'var(--warning)' : 'var(--text-muted)', fontSize: 12 }}>
+        {showSlowQueryHint ? '数据库仍在执行，必要时可以点击工具栏的取消按钮中止' : '长查询可以点击工具栏的取消按钮中止'}
+      </div>
+    </div>
+  )
+})
 
 type StatementKind = 'select' | 'show' | 'describe' | 'explain' | 'ddl' | 'mutation' | 'session' | 'other'
 
@@ -148,8 +172,13 @@ const EMPTY_ROWS: Record<string, unknown>[] = []
 const EMPTY_COLUMNS: QueryStatementResult['columns'] = []
 
 export const ResultPanel: React.FC<Props> = ({ tabId }) => {
-  const tabFromStore = useTabStore((s) => s.tabs.find((t) => t.id === tabId))
-  const [runningElapsedMs, setRunningElapsedMs] = useState(0)
+  const tabConnectionId = useTabStore((s) => (s.tabs.find((t) => t.id === tabId) as QueryTab | undefined)?.connectionId ?? null)
+  const tabDatabase = useTabStore((s) => (s.tabs.find((t) => t.id === tabId) as QueryTab | undefined)?.database ?? '')
+  const result = useTabStore((s) => (s.tabs.find((t) => t.id === tabId) as QueryTab | undefined)?.result)
+  const error = useTabStore((s) => (s.tabs.find((t) => t.id === tabId) as QueryTab | undefined)?.error)
+  const executing = useTabStore((s) => (s.tabs.find((t) => t.id === tabId) as QueryTab | undefined)?.isExecuting)
+  const executionStartedAt = useTabStore((s) => (s.tabs.find((t) => t.id === tabId) as QueryTab | undefined)?.executionStartedAt ?? null)
+
   const [historyRows, setHistoryRows] = useState<QueryHistoryItem[]>([])
   const [historyPage, setHistoryPage] = useState(1)
   const [historyPageSize] = useState(20)
@@ -158,69 +187,71 @@ export const ResultPanel: React.FC<Props> = ({ tabId }) => {
   const [activeKey, setActiveKey] = useState('results')
   const [activeStatementIndex, setActiveStatementIndex] = useState(0)
   const [activeResultSetIndex, setActiveResultSetIndex] = useState(0)
-  const [transformedRows, setTransformedRows] = useState<Array<Record<string, unknown>>>(EMPTY_ROWS)
   const [exportingFormat, setExportingFormat] = useState<string | null>(null)
   const [exportMessage, setExportMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
-  const transformJobIdRef = useRef(0)
 
-  const tab = tabFromStore as QueryTab | undefined
-  const tabConnectionId = tab?.connectionId ?? null
-  const result = tab?.result
-  const error = tab?.error
-  const executing = tab?.isExecuting
-  const runningSeconds = Math.max(0, Math.floor(runningElapsedMs / 1000))
-  const showSlowQueryHint = executing && runningSeconds >= QUERY_SLOW_HINT_SECONDS
-  const statementResults = result?.statementResults?.length
-    ? result.statementResults
-    : result
-      ? [{
-          index: 1,
-          sql: result.sql,
-          isSelect: result.isSelect,
-          success: !error,
-          columns: result.columns,
-          rows: result.rows,
-          affectedRows: result.affectedRows,
-          insertId: result.insertId,
-          executionTime: result.executionTime,
-          rowCount: result.rowCount,
-          error: error ?? null,
-        } satisfies QueryStatementResult]
-      : []
+  const statementResults = useMemo<QueryStatementResult[]>(() => {
+    if (result?.statementResults?.length) return result.statementResults
+    if (!result) return []
+    return [{
+      index: 1,
+      sql: result.sql,
+      isSelect: result.isSelect,
+      success: !error,
+      columns: result.columns,
+      rows: result.rows,
+      affectedRows: result.affectedRows,
+      insertId: result.insertId,
+      executionTime: result.executionTime,
+      rowCount: result.rowCount,
+      error: error ?? null,
+    }]
+  }, [result, error])
+
   const selectedStatement = statementResults[activeStatementIndex] || statementResults[0] || null
   const selectedResultSet = selectedStatement?.resultSets?.[activeResultSetIndex]
   const displayedColumns = selectedResultSet?.columns || selectedStatement?.columns || EMPTY_COLUMNS
   const displayedRows = selectedResultSet?.rows || selectedStatement?.rows || EMPTY_ROWS
   const hasMultipleStatements = statementResults.length > 1
-  const aggregateExecutionTime = statementResults.reduce((sum, item) => sum + item.executionTime, 0)
-  const aggregateSuccessCount = statementResults.filter((item) => item.success).length
-  const aggregateFailCount = statementResults.filter((item) => !item.success).length
-  const aggregateRowResults = statementResults.reduce((sum, item) => {
-    const kind = getStatementKind(item.sql, item.isSelect)
-    return kind === 'select' || kind === 'show' || kind === 'describe' || kind === 'explain'
-      ? sum + item.rowCount
-      : sum
-  }, 0)
-  const aggregateMutationAffectedRows = statementResults.reduce((sum, item) => {
-    return getStatementKind(item.sql, item.isSelect) === 'mutation' ? sum + item.affectedRows : sum
-  }, 0)
-  const aggregateDdlCount = statementResults.filter((item) => getStatementKind(item.sql, item.isSelect) === 'ddl').length
-  const aggregateSessionCount = statementResults.filter((item) => getStatementKind(item.sql, item.isSelect) === 'session').length
-  const limitedStatementCount = statementResults.filter((item) => item.limited).length
+
+  const aggregates = useMemo(() => {
+    let executionTime = 0
+    let successCount = 0
+    let failCount = 0
+    let rowResults = 0
+    let mutationAffectedRows = 0
+    let ddlCount = 0
+    let sessionCount = 0
+    let limitedCount = 0
+    for (const item of statementResults) {
+      executionTime += item.executionTime
+      if (item.success) successCount += 1
+      else failCount += 1
+      if (item.limited) limitedCount += 1
+      const kind = getStatementKind(item.sql, item.isSelect)
+      if (kind === 'select' || kind === 'show' || kind === 'describe' || kind === 'explain') {
+        rowResults += item.rowCount
+      } else if (kind === 'mutation') {
+        mutationAffectedRows += item.affectedRows
+      } else if (kind === 'ddl') {
+        ddlCount += 1
+      } else if (kind === 'session') {
+        sessionCount += 1
+      }
+    }
+    return { executionTime, successCount, failCount, rowResults, mutationAffectedRows, ddlCount, sessionCount, limitedCount }
+  }, [statementResults])
+
+  const aggregateExecutionTime = aggregates.executionTime
+  const aggregateSuccessCount = aggregates.successCount
+  const aggregateFailCount = aggregates.failCount
+  const aggregateRowResults = aggregates.rowResults
+  const aggregateMutationAffectedRows = aggregates.mutationAffectedRows
+  const aggregateDdlCount = aggregates.ddlCount
+  const aggregateSessionCount = aggregates.sessionCount
+  const limitedStatementCount = aggregates.limitedCount
   const selectedStatementKind = selectedStatement ? getStatementKind(selectedStatement.sql, selectedStatement.isSelect) : 'other'
   const selectedStatementStatus = selectedStatement ? getStatementStatusTag(selectedStatement) : null
-
-  useEffect(() => {
-    if (!tab?.isExecuting || !tab.executionStartedAt) {
-      setRunningElapsedMs(0)
-      return
-    }
-
-    const updateElapsed = () => setRunningElapsedMs(Date.now() - tab.executionStartedAt!)
-    updateElapsed()
-    const timer = window.setInterval(updateElapsed, 500)
-    return () => window.clearInterval(timer)
-  }, [tab?.isExecuting, tab?.executionStartedAt])
 
   useEffect(() => {
     setActiveStatementIndex(0)
@@ -235,12 +266,14 @@ export const ResultPanel: React.FC<Props> = ({ tabId }) => {
   useEffect(() => {
     if (activeKey !== 'history' || !tabConnectionId) return
 
+    let cancelled = false
     const offset = (historyPage - 1) * historyPageSize
     const start = performance.now()
     setHistoryLoading(true)
 
     api.store.getHistory(tabConnectionId, historyPageSize, offset)
       .then((rows) => {
+        if (cancelled) return
         const data = Array.isArray(rows) ? rows : []
         setHistoryRows(data)
         setHistoryHasMore(data.length >= historyPageSize)
@@ -258,74 +291,43 @@ export const ResultPanel: React.FC<Props> = ({ tabId }) => {
         })
       })
       .catch(() => {
+        if (cancelled) return
         setHistoryRows([])
         setHistoryHasMore(false)
       })
-      .finally(() => setHistoryLoading(false))
+      .finally(() => {
+        if (!cancelled) setHistoryLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
   }, [activeKey, tabConnectionId, historyPage, historyPageSize])
 
   useEffect(() => {
     setActiveResultSetIndex(0)
   }, [activeStatementIndex])
 
-  const resultColumns = displayedColumns.map((col) => ({
+  const resultColumns = useMemo(() => displayedColumns.map((col) => ({
     key: col.name,
     title: <span className="result-col-title">{col.name}{mysqlTypeName(col.type) && <span className="result-col-type">{mysqlTypeName(col.type)}</span>}</span>,
     dataIndex: col.name,
     width: 150,
     ellipsis: true,
     render: (v: unknown) => {
-      if (v === null) return <span style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>NULL</span>
+      if (v === null || v === undefined) return <span style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>NULL</span>
+      if (typeof v === 'bigint') return v.toString()
+      if (v instanceof Date) return v.toISOString()
       if (typeof v === 'object') {
         try { return JSON.stringify(v) } catch { return String(v) }
       }
       return String(v)
     },
-  }))
-
-  useEffect(() => {
-    const rows = displayedRows
-    setTransformedRows((prev) => (prev.length ? EMPTY_ROWS : prev))
-    if (!rows || rows.length === 0) return
-
-    if (rows.length < RESULT_WORKER_THRESHOLD) {
-      setTransformedRows(rows)
-      return
-    }
-
-    const worker = new tableTransformWorker()
-    const nextJobId = transformJobIdRef.current + 1
-    transformJobIdRef.current = nextJobId
-    const jobId = `${tabId}-${nextJobId}`
-    const workerStart = performance.now()
-
-    worker.onmessage = (event: MessageEvent<{ id: string; rows: Array<Record<string, unknown>> }>) => {
-      if (event.data.id !== jobId) return
-      setTransformedRows(event.data.rows)
-      reportPerfMetric({
-        name: 'result_panel.worker_transform_ms',
-        value: Number((performance.now() - workerStart).toFixed(2)),
-        tags: {
-          page: 'query_editor',
-          tab: 'results',
-          rows: rows.length,
-        },
-        ts: Date.now(),
-      })
-      worker.terminate()
-    }
-
-    worker.postMessage({ id: jobId, rows })
-
-    return () => {
-      worker.terminate()
-    }
-  }, [displayedRows, tabId, activeStatementIndex, activeResultSetIndex])
+  })), [displayedColumns])
 
   const normalizedRows = useMemo(() => {
-    const rows = transformedRows.length ? transformedRows : displayedRows
-    return rows.map((r, i) => ({ ...r, _key: i }))
-  }, [transformedRows, displayedRows])
+    return displayedRows.map((r, i) => ({ ...r, _key: i }))
+  }, [displayedRows])
 
   useEffect(() => {
     if (activeKey !== 'results' || !selectedStatement) return
@@ -350,7 +352,7 @@ export const ResultPanel: React.FC<Props> = ({ tabId }) => {
     setExportingFormat(format)
     setExportMessage(null)
     try {
-      const filePath = await api.importExport.exportData(tabConnectionId, tab?.database || '', selectedStatement.sql, '', format)
+      const filePath = await api.importExport.exportData(tabConnectionId, tabDatabase, selectedStatement.sql, '', format)
       if (filePath) {
         setExportMessage({ type: 'success', text: `导出完成: ${filePath}` })
       }
@@ -398,12 +400,7 @@ export const ResultPanel: React.FC<Props> = ({ tabId }) => {
       key: 'results',
       label: `结果${result ? ` (${resultCount})` : ''}`,
       children: executing ? (
-        <div style={{ textAlign: 'center', padding: 40 }}>
-          <Spin tip={showSlowQueryHint ? `长查询执行中 ${runningSeconds}s` : `执行中 ${runningSeconds}s`} />
-          <div style={{ marginTop: 12, color: showSlowQueryHint ? 'var(--warning)' : 'var(--text-muted)', fontSize: 12 }}>
-            {showSlowQueryHint ? '数据库仍在执行，必要时可以点击工具栏的取消按钮中止' : '长查询可以点击工具栏的取消按钮中止'}
-          </div>
-        </div>
+        <ResultRunningView startedAt={executionStartedAt} />
       ) : selectedStatement ? (
         isExplain ? (
           <div style={{ height: '100%', overflow: 'hidden', display: 'flex', flexDirection: 'column', minHeight: 0 }}>

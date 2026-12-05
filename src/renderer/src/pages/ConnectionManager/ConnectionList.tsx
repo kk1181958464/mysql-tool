@@ -12,7 +12,7 @@ import {
 } from '@ant-design/icons'
 import { useConnectionStore } from '../../stores/connection.store'
 import type { ConnectionConfig } from '../../../../shared/types/connection'
-import { v4 as uuid } from 'uuid'
+const uuid = () => crypto.randomUUID()
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { getErrorMessage } from '../../utils/error-info'
 
@@ -30,14 +30,12 @@ export const ConnectionList: React.FC<Props> = ({ onSelect, onNew, onClose, sele
   const [search, setSearch] = useState('')
   const [error, setError] = useState('')
   const [pendingDelete, setPendingDelete] = useState<ConnectionConfig | null>(null)
-  const {
-    connections,
-    connectionStatuses,
-    connect,
-    disconnect,
-    saveConnection,
-    deleteConnection,
-  } = useConnectionStore()
+  const connections = useConnectionStore((s) => s.connections)
+  const connectionStatuses = useConnectionStore((s) => s.connectionStatuses)
+  const connect = useConnectionStore((s) => s.connect)
+  const disconnect = useConnectionStore((s) => s.disconnect)
+  const saveConnection = useConnectionStore((s) => s.saveConnection)
+  const deleteConnection = useConnectionStore((s) => s.deleteConnection)
 
   const filtered = connections
     .filter((c) => !search || c.name.toLowerCase().includes(search.toLowerCase()) || c.host.toLowerCase().includes(search.toLowerCase()))

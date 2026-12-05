@@ -59,6 +59,8 @@ export function Table<T extends Record<string, any>>({
   const [scrollTop, setScrollTop] = useState(0)
   const [viewportHeight, setViewportHeight] = useState(0)
   const resizing = useRef<{ key: string; startX: number; startWidth: number } | null>(null)
+  const resizeRafRef = useRef<number | null>(null)
+  const pendingResizeRef = useRef<{ key: string; width: number } | null>(null)
   const resizeHandlersRef = useRef<{ move: ((event: MouseEvent) => void) | null; up: (() => void) | null }>({ move: null, up: null })
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const rafIdRef = useRef<number | null>(null)
@@ -69,16 +71,32 @@ export function Table<T extends Record<string, any>>({
     e.preventDefault()
     resizing.current = { key: colKey, startX: e.clientX, startWidth: currentWidth }
 
-    const handleMouseMove = (e: MouseEvent) => {
+    const handleMouseMove = (moveEvent: MouseEvent) => {
       const currentResize = resizing.current
       if (!currentResize) return
-      const diff = e.clientX - currentResize.startX
+      const diff = moveEvent.clientX - currentResize.startX
       const newWidth = Math.max(50, currentResize.startWidth + diff)
-      setColWidths(prev => ({ ...prev, [currentResize.key]: newWidth }))
+      pendingResizeRef.current = { key: currentResize.key, width: newWidth }
+      if (resizeRafRef.current !== null) return
+      resizeRafRef.current = window.requestAnimationFrame(() => {
+        resizeRafRef.current = null
+        const pending = pendingResizeRef.current
+        if (!pending) return
+        setColWidths((prev) => (prev[pending.key] === pending.width ? prev : { ...prev, [pending.key]: pending.width }))
+      })
     }
 
     const handleMouseUp = () => {
       resizing.current = null
+      if (resizeRafRef.current !== null) {
+        window.cancelAnimationFrame(resizeRafRef.current)
+        resizeRafRef.current = null
+      }
+      const pending = pendingResizeRef.current
+      pendingResizeRef.current = null
+      if (pending) {
+        setColWidths((prev) => (prev[pending.key] === pending.width ? prev : { ...prev, [pending.key]: pending.width }))
+      }
       document.removeEventListener('mousemove', handleMouseMove)
       document.removeEventListener('mouseup', handleMouseUp)
       resizeHandlersRef.current = { move: null, up: null }
@@ -92,6 +110,10 @@ export function Table<T extends Record<string, any>>({
   useEffect(() => {
     return () => {
       resizing.current = null
+      if (resizeRafRef.current !== null) {
+        window.cancelAnimationFrame(resizeRafRef.current)
+        resizeRafRef.current = null
+      }
       if (resizeHandlersRef.current.move) {
         document.removeEventListener('mousemove', resizeHandlersRef.current.move)
       }
@@ -186,27 +208,6 @@ export function Table<T extends Record<string, any>>({
     }
   }, [virtualEnabled])
 
-  useEffect(() => {
-    if (!virtualEnabled || !scrollRef.current) return
-    const el = scrollRef.current
-
-    const handleWheel = (event: WheelEvent) => {
-      const maxScrollTop = Math.max(0, el.scrollHeight - el.clientHeight)
-      const currentScrollTop = el.scrollTop
-      const atTop = currentScrollTop <= 0
-      const atBottom = currentScrollTop >= maxScrollTop - 1
-      const scrollingUp = event.deltaY < 0
-      const scrollingDown = event.deltaY > 0
-
-      if ((atTop && scrollingUp) || (atBottom && scrollingDown)) {
-        event.preventDefault()
-      }
-    }
-
-    el.addEventListener('wheel', handleWheel, { passive: false })
-    return () => el.removeEventListener('wheel', handleWheel)
-  }, [virtualEnabled])
-
   const virtualWindow = useMemo(() => {
     if (!virtualEnabled) {
       return {
@@ -275,8 +276,8 @@ export function Table<T extends Record<string, any>>({
       <div className={`ui-table-scroll ${virtualEnabled ? 'ui-table-scroll-virtual' : ''}`} ref={scrollRef} style={scrollStyle}>
         <table className={`ui-table ${virtualEnabled ? 'ui-table-virtual-enabled' : ''}`} style={tableStyle}>
           <colgroup>
-            {columns.map((col) => (
-              <col key={col.key || col.dataIndex || String(columns.indexOf(col))} style={{ width: getColWidth(col), minWidth: getColWidth(col) }} />
+            {columns.map((col, index) => (
+              <col key={col.key || col.dataIndex || String(index)} style={{ width: getColWidth(col), minWidth: getColWidth(col) }} />
             ))}
           </colgroup>
           <thead>
@@ -363,16 +364,19 @@ export function Table<T extends Record<string, any>>({
           </div>
         )}
       </div>
-      {pagination && (
-        <div className="ui-table-pagination">
-          <span>共 {pagination.total} 条</span>
-          <div className="ui-pagination">
-            <button disabled={pagination.page <= 1} onClick={() => pagination.onChange(pagination.page - 1)}>上一页</button>
-            <span>{pagination.page} / {Math.ceil(pagination.total / pagination.pageSize)}</span>
-            <button disabled={pagination.page >= Math.ceil(pagination.total / pagination.pageSize)} onClick={() => pagination.onChange(pagination.page + 1)}>下一页</button>
+      {pagination && (() => {
+        const totalPages = Math.max(1, Math.ceil(pagination.total / pagination.pageSize))
+        return (
+          <div className="ui-table-pagination">
+            <span>共 {pagination.total} 条</span>
+            <div className="ui-pagination">
+              <button disabled={pagination.page <= 1} onClick={() => pagination.onChange(pagination.page - 1)}>上一页</button>
+              <span>{pagination.page} / {totalPages}</span>
+              <button disabled={pagination.page >= totalPages} onClick={() => pagination.onChange(pagination.page + 1)}>下一页</button>
+            </div>
           </div>
-        </div>
-      )}
+        )
+      })()}
     </div>
   )
 }

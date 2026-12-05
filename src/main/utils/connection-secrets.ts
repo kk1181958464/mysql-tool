@@ -4,7 +4,7 @@ import { SAVED_SECRET_PLACEHOLDER } from '../../shared/constants'
 const ALWAYS_SECRET = ['password', 'sshPassword', 'sshPassphrase'] as const
 const SECRET_WHEN_INLINE = ['sshPrivateKey', 'sslKey'] as const
 
-const isInlineKey = (value: string) => /-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(value)
+export const isInlineKey = (value: string) => /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/.test(value)
 
 export function maskConnectionSecrets(config: ConnectionConfig): ConnectionConfig {
   const masked = { ...config }

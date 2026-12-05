@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef, useLayoutEffect } from 'react'
+import React, { useState, useEffect, useCallback, useRef, useLayoutEffect, useMemo } from 'react'
 import { CloseOutlined, CodeOutlined, TableOutlined, LayoutOutlined, DatabaseOutlined, DashboardOutlined, SwapOutlined, SaveOutlined, PlusOutlined, ApiOutlined } from '@ant-design/icons'
 import { useTabStore, Tab } from '../../stores/tab.store'
 import { isTabDirty, registerTabCloseGuard } from '../../stores/tab-close-guard'
@@ -14,7 +14,6 @@ const ObjectsBrowser = lazyPage(() => import('../../pages/ObjectsBrowser').then(
 const Performance = lazyPage(() => import('../../pages/Performance'))
 const ImportExport = lazyPage(() => import('../../pages/ImportExport'))
 const Backup = lazyPage(() => import('../../pages/Backup'))
-const PAGES = [QueryEditor, DataBrowser, TableDesigner, ObjectsBrowser, Performance, ImportExport, Backup]
 const MAX_KEEP_ALIVE_BACKGROUND_TABS = 8
 const TAB_CLOSE_ANIMATION_MS = 200
 const MAX_ANIMATED_CLOSE_TABS = 6
@@ -27,6 +26,68 @@ const PageLoading = ({ label }: { label: string }) => (
     <Table loading columns={[]} dataSource={[]} size="small" style={{ flex: 1, minHeight: 0 }} />
   </div>
 )
+
+const FALLBACK_QUERY = <PageLoading label="查询编辑器" />
+const FALLBACK_DATA = <PageLoading label="数据浏览" />
+const FALLBACK_DESIGN = <PageLoading label="表设计" />
+const FALLBACK_OBJECTS = <PageLoading label="对象浏览" />
+const FALLBACK_PERFORMANCE = <PageLoading label="性能工具" />
+const FALLBACK_IMPORT_EXPORT = <PageLoading label="导入导出" />
+const FALLBACK_BACKUP = <PageLoading label="备份" />
+
+const TabContentPane = React.memo(({
+  tabId,
+  tabType,
+  connectionId,
+  database,
+  isActive,
+}: {
+  tabId: string
+  tabType: Tab['type']
+  connectionId: string | null
+  database: string | null
+  isActive: boolean
+}) => {
+  let content: React.ReactNode = null
+  switch (tabType) {
+    case 'query':
+      content = <QueryEditor tabId={tabId} fallback={FALLBACK_QUERY} />
+      break
+    case 'data':
+      content = <DataBrowser tabId={tabId} fallback={FALLBACK_DATA} />
+      break
+    case 'design':
+      content = <TableDesigner tabId={tabId} fallback={FALLBACK_DESIGN} />
+      break
+    case 'objects':
+      content = !connectionId || !database
+        ? <div style={{ padding: 20, color: 'var(--text-muted)' }}>无效的数据库连接</div>
+        : <ObjectsBrowser connectionId={connectionId} database={database} fallback={FALLBACK_OBJECTS} />
+      break
+    case 'performance':
+      content = <Performance active={isActive} fallback={FALLBACK_PERFORMANCE} />
+      break
+    case 'import-export':
+      content = <ImportExport fallback={FALLBACK_IMPORT_EXPORT} />
+      break
+    case 'backup':
+      content = <Backup fallback={FALLBACK_BACKUP} />
+      break
+  }
+
+  return (
+    <div
+      style={{
+        display: isActive ? 'flex' : 'none',
+        flexDirection: 'column',
+        height: '100%',
+      }}
+      className="tab-content-pane"
+    >
+      {content}
+    </div>
+  )
+})
 
 function Welcome() {
   const activeConnectionId = useConnectionStore((s) => s.activeConnectionId)
@@ -91,7 +152,10 @@ const TAB_ICONS: Record<string, React.ReactNode> = {
 }
 
 export default function MainTabBar() {
-  const { tabs, activeTabId, setActiveTab, removeTabsByIds } = useTabStore()
+  const tabs = useTabStore((s) => s.tabs)
+  const activeTabId = useTabStore((s) => s.activeTabId)
+  const setActiveTab = useTabStore((s) => s.setActiveTab)
+  const removeTabsByIds = useTabStore((s) => s.removeTabsByIds)
   const [confirmCloseIds, setConfirmCloseIds] = useState<string[] | null>(null)
   const [mountedTabIds, setMountedTabIds] = useState<Set<string>>(() => new Set())
   const [closingTabIds, setClosingTabIds] = useState<Set<string>>(() => new Set())
@@ -103,12 +167,7 @@ export default function MainTabBar() {
   const lastUsedAtRef = useRef<Record<string, number>>({})
 
   const pendingResolveRef = useRef<((ok: boolean) => void) | null>(null)
-
-  useEffect(() => {
-    const preloadAll = () => { PAGES.forEach((page) => { page.preload().catch(() => {}) }) }
-    const id = window.requestIdleCallback ? window.requestIdleCallback(preloadAll, { timeout: 3000 }) : window.setTimeout(preloadAll, 1500)
-    return () => { window.cancelIdleCallback ? window.cancelIdleCallback(id) : window.clearTimeout(id) }
-  }, [])
+  const tabLayoutSignature = useMemo(() => tabs.map((t) => `${t.id}:${t.title}`).join('|'), [tabs])
 
   const requestCloseTabs = useCallback(async (targetTabs: Tab[]) => {
     if (targetTabs.length === 0) return true
@@ -147,17 +206,13 @@ export default function MainTabBar() {
     const handleGlobalClose = () => setTabContextMenu(null)
 
     window.addEventListener('pointerdown', handlePointerDownCapture, true)
-    document.addEventListener('mousedown', handlePointerDownCapture, true)
     document.addEventListener('scroll', handleScroll, true)
     window.addEventListener('app:close-context-menus', handleGlobalClose as EventListener)
-    document.addEventListener('app:close-context-menus', handleGlobalClose as EventListener)
 
     return () => {
       window.removeEventListener('pointerdown', handlePointerDownCapture, true)
-      document.removeEventListener('mousedown', handlePointerDownCapture, true)
       document.removeEventListener('scroll', handleScroll, true)
       window.removeEventListener('app:close-context-menus', handleGlobalClose as EventListener)
-      document.removeEventListener('app:close-context-menus', handleGlobalClose as EventListener)
     }
   }, [])
 
@@ -224,7 +279,7 @@ export default function MainTabBar() {
     const observer = new ResizeObserver(place)
     observer.observe(activeEl)
     return () => observer.disconnect()
-  }, [activeTabId, tabs, closingTabIds])
+  }, [activeTabId, tabLayoutSignature, closingTabIds])
 
   const getClosableTabs = useCallback((inputTabs: Tab[]) => {
     // objects tab / 固定 tab 永不可关闭
@@ -279,6 +334,9 @@ export default function MainTabBar() {
         next.delete(id)
       }
 
+      if (next.size === prev.size && Array.from(next).every((id) => prev.has(id))) {
+        return prev
+      }
       return next
     })
   }, [tabs, activeTabId])
@@ -341,42 +399,6 @@ export default function MainTabBar() {
     pendingResolveRef.current = null
   }
 
-  const renderTabContent = (tab: Tab, isActive: boolean) => {
-    switch (tab.type) {
-      case 'query':
-        return (
-          <QueryEditor tabId={tab.id} fallback={<PageLoading label="查询编辑器" />} />
-        )
-      case 'data':
-        return (
-          <DataBrowser tabId={tab.id} fallback={<PageLoading label="数据浏览" />} />
-        )
-      case 'design':
-        return (
-          <TableDesigner tabId={tab.id} fallback={<PageLoading label="表设计" />} />
-        )
-      case 'objects':
-        if (!tab.connectionId || !tab.database) return <div style={{ padding: 20, color: 'var(--text-muted)' }}>无效的数据库连接</div>
-        return (
-          <ObjectsBrowser connectionId={tab.connectionId} database={tab.database} fallback={<PageLoading label="对象浏览" />} />
-        )
-      case 'performance':
-        return (
-          <Performance active={isActive} fallback={<PageLoading label="性能工具" />} />
-        )
-      case 'import-export':
-        return (
-          <ImportExport fallback={<PageLoading label="导入导出" />} />
-        )
-      case 'backup':
-        return (
-          <Backup fallback={<PageLoading label="备份" />} />
-        )
-      default:
-        return null
-    }
-  }
-
   if (tabs.length === 0) {
     return <Welcome />
   }
@@ -416,12 +438,14 @@ export default function MainTabBar() {
       {/* 标签内容 — 缓存所有 tab，非活跃 display:none */}
       <div style={{ flex: 1, minHeight: 0, position: 'relative' }}>
         {tabs.filter((tab) => tab.id === activeTabId || mountedTabIds.has(tab.id)).map((tab) => (
-          <div key={tab.id} style={{
-            display: tab.id === activeTabId ? 'flex' : 'none',
-            flexDirection: 'column', height: '100%',
-          }} className="tab-content-pane">
-            {renderTabContent(tab, tab.id === activeTabId)}
-          </div>
+          <TabContentPane
+            key={tab.id}
+            tabId={tab.id}
+            tabType={tab.type}
+            connectionId={tab.connectionId}
+            database={tab.database}
+            isActive={tab.id === activeTabId}
+          />
         ))}
       </div>
       {/* Tab 右键菜单 */}

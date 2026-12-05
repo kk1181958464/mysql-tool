@@ -55,14 +55,25 @@ const EMPTY_COMPLETION: CompletionData = { tables: [], columns: new Map() }
 const completionByModel = new Map<string, CompletionData>()
 const columnNameCache = new Map<string, Promise<string[]>>()
 
+const COLUMN_NAME_CACHE_MAX = 200
+
 const loadColumnNames = (connectionId: string, database: string, table: string): Promise<string[]> => {
   const key = `${connectionId}:${database}:${table}`
-  let pending = columnNameCache.get(key)
-  if (!pending) {
-    pending = api.meta.columns(connectionId, database, table).then((cols) => cols.map((c) => c.name))
-    pending.catch(() => columnNameCache.delete(key))
-    columnNameCache.set(key, pending)
+  const existing = columnNameCache.get(key)
+  if (existing) return existing
+  const storeCols = useDatabaseStore.getState().columns[key]
+  if (storeCols) {
+    const resolved = Promise.resolve(storeCols.map((c) => c.name))
+    columnNameCache.set(key, resolved)
+    return resolved
   }
+  const pending = api.meta.columns(connectionId, database, table).then((cols) => cols.map((c) => c.name))
+  pending.catch(() => columnNameCache.delete(key))
+  if (columnNameCache.size >= COLUMN_NAME_CACHE_MAX) {
+    const oldestKey = columnNameCache.keys().next().value
+    if (oldestKey) columnNameCache.delete(oldestKey)
+  }
+  columnNameCache.set(key, pending)
   return pending
 }
 
@@ -432,13 +443,37 @@ const normalizeExplainSql = (sql: string): string => {
 
 const createExecutionId = (tabId: string): string => `${tabId}-${Date.now()}-${Math.random().toString(36).slice(2)}`
 
+const CONTENT_SYNC_DEBOUNCE_MS = 200
+
+const QueryRunningTimer: React.FC<{ startedAt: number | null }> = React.memo(({ startedAt }) => {
+  const [elapsedMs, setElapsedMs] = React.useState(0)
+
+  useEffect(() => {
+    if (!startedAt) {
+      setElapsedMs(0)
+      return
+    }
+    const update = () => setElapsedMs(Date.now() - startedAt)
+    update()
+    const timer = window.setInterval(update, 500)
+    return () => window.clearInterval(timer)
+  }, [startedAt])
+
+  const runningSeconds = Math.max(0, Math.floor(elapsedMs / 1000))
+  const showSlowQueryHint = runningSeconds >= QUERY_SLOW_HINT_SECONDS
+  return (
+    <span style={{ fontSize: 12, color: showSlowQueryHint ? 'var(--warning)' : 'var(--text-muted)', minWidth: 160 }}>
+      {showSlowQueryHint ? `长查询执行中 ${runningSeconds}s` : `执行中 ${runningSeconds}s`}
+    </span>
+  )
+})
+
 interface Props {
   tabId: string
 }
 
 const QueryEditor: React.FC<Props> = ({ tabId }) => {
   const [snippetOpen, setSnippetOpen] = React.useState(false)
-  const [runningElapsedMs, setRunningElapsedMs] = React.useState(0)
   const editorRef = useRef<any>(null)
   const executionIdRef = useRef<string | null>(null)
   const runningQueryRef = useRef<{ connectionId: string | null; isExecuting: boolean }>({ connectionId: null, isExecuting: false })
@@ -449,10 +484,52 @@ const QueryEditor: React.FC<Props> = ({ tabId }) => {
   const updateQueryContent = useTabStore((s) => s.updateQueryContent)
   const setQueryDatabase = useTabStore((s) => s.setQueryDatabase)
   const databases = useDatabaseStore((s) => s.databases)
-  const tables = useDatabaseStore((s) => s.tables)
   const isDatabaseOpen = useDatabaseStore((s) => s.isDatabaseOpen)
   const resolvedTheme = useAppStore((s) => s.resolvedTheme)
   const executeRef = useRef<(mode: 'current' | 'all') => void>(() => {})
+
+  const latestContentRef = useRef(tab?.content ?? '')
+  const syncTimerRef = useRef<number | null>(null)
+  const [hasSql, setHasSql] = React.useState(() => Boolean(tab?.content.trim()))
+
+  useEffect(() => {
+    if (!tab) return
+    if (syncTimerRef.current === null && tab.content !== latestContentRef.current) {
+      latestContentRef.current = tab.content
+      setHasSql(Boolean(tab.content.trim()))
+      const model = editorRef.current?.getModel?.()
+      if (model && model.getValue() !== tab.content) {
+        model.setValue(tab.content)
+      }
+    }
+  }, [tab?.content])
+
+  const flushContentToStore = useCallback(() => {
+    if (syncTimerRef.current !== null) {
+      window.clearTimeout(syncTimerRef.current)
+      syncTimerRef.current = null
+    }
+    const current = useTabStore.getState().tabs.find((t) => t.id === tabId) as QueryTab | undefined
+    if (current && current.content !== latestContentRef.current) {
+      updateQueryContent(tabId, latestContentRef.current)
+    }
+  }, [tabId, updateQueryContent])
+
+  useEffect(() => () => flushContentToStore(), [flushContentToStore])
+
+  const handleEditorChange = useCallback((value: string | undefined) => {
+    const next = value || ''
+    latestContentRef.current = next
+    const nextHasSql = Boolean(next.trim())
+    setHasSql((prev) => (prev === nextHasSql ? prev : nextHasSql))
+    if (syncTimerRef.current !== null) {
+      window.clearTimeout(syncTimerRef.current)
+    }
+    syncTimerRef.current = window.setTimeout(() => {
+      syncTimerRef.current = null
+      updateQueryContent(tabId, latestContentRef.current)
+    }, CONTENT_SYNC_DEBOUNCE_MS)
+  }, [tabId, updateQueryContent])
 
   const activeConnectionId = tab?.connectionId ?? null
   const activeDatabase = tab?.database ?? null
@@ -466,9 +543,6 @@ const QueryEditor: React.FC<Props> = ({ tabId }) => {
   const databaseInOpenList = !!activeDatabase && openDbOptions.some((opt) => opt.value === activeDatabase)
   const hasSelectedDatabase = !!activeDatabase
   const hasValidDatabase = hasSelectedDatabase && databaseInOpenList
-  const hasSql = !!tab?.content.trim()
-  const runningSeconds = Math.max(0, Math.floor(runningElapsedMs / 1000))
-  const showSlowQueryHint = tab?.isExecuting && runningSeconds >= QUERY_SLOW_HINT_SECONDS
   const executeBlockedReason = !hasSelectedDatabase
     ? '请先选择数据库'
     : !hasValidDatabase
@@ -498,19 +572,6 @@ const QueryEditor: React.FC<Props> = ({ tabId }) => {
     }
   }, [])
 
-  useEffect(() => {
-    if (!tab?.isExecuting || !tab.executionStartedAt) {
-      setRunningElapsedMs(0)
-      return
-    }
-
-    const updateElapsed = () => setRunningElapsedMs(Date.now() - tab.executionStartedAt!)
-    updateElapsed()
-    const timer = window.setInterval(updateElapsed, 500)
-    return () => window.clearInterval(timer)
-  }, [tab?.isExecuting, tab?.executionStartedAt])
-
-
   // 注册 SQL 补全
   const tableList = useDatabaseStore((s) => (activeConnectionId && activeDatabase ? s.tables[`${activeConnectionId}:${activeDatabase}`] : undefined))
   const [editorModelUri, setEditorModelUri] = React.useState<string | null>(null)
@@ -527,15 +588,11 @@ const QueryEditor: React.FC<Props> = ({ tabId }) => {
       return
     }
 
-    const cachePrefix = `${activeConnectionId}:${activeDatabase}:`
-    for (const cacheKey of columnNameCache.keys()) {
-      if (cacheKey.startsWith(cachePrefix)) columnNameCache.delete(cacheKey)
-    }
     const tableNames = tableList.map(t => t.name)
     const columnsMap = new Map<string, string[]>()
     let canceled = false
 
-    // 基础补全优先可用
+    // 基础补全优先可用（共享同一个 columnsMap 引用，随异步加载渐进填充）
     updateCompletionData(tableNames, columnsMap)
 
     const loadColumns = async () => {
@@ -550,18 +607,13 @@ const QueryEditor: React.FC<Props> = ({ tabId }) => {
           )
           if (canceled) return
           columnsMap.set(t.name, names)
-          updateCompletionData(tableNames, new Map(columnsMap))
         } catch {
           // 单表失败不阻断整体补全
         }
       })
-
-      if (!canceled) {
-        updateCompletionData(tableNames, new Map(columnsMap))
-      }
     }
 
-    loadColumns()
+    void loadColumns()
 
     return () => {
       canceled = true
@@ -581,12 +633,14 @@ const QueryEditor: React.FC<Props> = ({ tabId }) => {
   }
 
   const handleExecute = useCallback(async (mode: 'current' | 'all' = 'current') => {
-    if (!tab || !activeConnectionId || !hasSql) return
+    flushContentToStore()
+    const sqlContent = latestContentRef.current
+    if (!tab || !activeConnectionId || !sqlContent.trim()) return
     if (!hasValidDatabase) {
       setQueryError(tab.id, executeBlockedReason || '请先选择有效数据库后再执行')
       return
     }
-    const executableSql = getExecutableSql(editorRef.current, tab.content, mode)
+    const executableSql = getExecutableSql(editorRef.current, sqlContent, mode)
     if (!executableSql.trim()) {
       setQueryError(tab.id, '没有可执行的 SQL 语句')
       return
@@ -644,12 +698,14 @@ const QueryEditor: React.FC<Props> = ({ tabId }) => {
   }, [tab, activeConnectionId, setQueryError])
 
   const handleExplain = useCallback(async () => {
-    if (!tab || !activeConnectionId || !hasSql) return
+    flushContentToStore()
+    const sqlContent = latestContentRef.current
+    if (!tab || !activeConnectionId || !sqlContent.trim()) return
     if (!hasValidDatabase) {
       setQueryError(tab.id, executeBlockedReason || '请先选择有效数据库后再执行')
       return
     }
-    const executableSql = normalizeExplainSql(getExecutableSql(editorRef.current, tab.content, 'current'))
+    const executableSql = normalizeExplainSql(getExecutableSql(editorRef.current, sqlContent, 'current'))
     if (!executableSql) {
       setQueryError(tab.id, '没有可 Explain 的 SQL 语句')
       return
@@ -704,14 +760,22 @@ const QueryEditor: React.FC<Props> = ({ tabId }) => {
   }, [tab, activeConnectionId, activeDatabase, hasSql, hasValidDatabase, executeBlockedReason, setQueryError, setQueryExecuting, setQueryResult])
 
   const handleFormat = useCallback(async () => {
-    if (!tab || !tab.content.trim()) return
+    flushContentToStore()
+    const sqlContent = latestContentRef.current
+    if (!tab || !sqlContent.trim()) return
     try {
-      const formatted = await api.query.format(tab.content)
+      const formatted = await api.query.format(sqlContent)
+      latestContentRef.current = formatted
+      setHasSql(Boolean(formatted.trim()))
+      const model = editorRef.current?.getModel?.()
+      if (model && model.getValue() !== formatted) {
+        model.setValue(formatted)
+      }
       updateQueryContent(tab.id, formatted)
     } catch {
       // ignore
     }
-  }, [tab])
+  }, [tab, flushContentToStore, updateQueryContent])
 
   if (!tab) return null
 
@@ -752,9 +816,7 @@ const QueryEditor: React.FC<Props> = ({ tabId }) => {
             </Tooltip>
           )}
           {tab.isExecuting && (
-            <span style={{ fontSize: 12, color: showSlowQueryHint ? 'var(--warning)' : 'var(--text-muted)', minWidth: 160 }}>
-              {showSlowQueryHint ? `长查询执行中 ${runningSeconds}s` : `执行中 ${runningSeconds}s`}
-            </span>
+            <QueryRunningTimer startedAt={tab.executionStartedAt} />
           )}
           <Tooltip title={executeBlockedReason || 'Explain 当前语句或选区'}>
             <Button size="small" onClick={handleExplain} disabled={tab.isExecuting || !hasSql || !hasValidDatabase}>
@@ -790,8 +852,8 @@ const QueryEditor: React.FC<Props> = ({ tabId }) => {
               language="sql"
               theme={getMonacoTheme(resolvedTheme)}
               beforeMount={defineMonacoThemes}
-              value={tab.content}
-              onChange={(value) => updateQueryContent(tab.id, value || '')}
+              defaultValue={tab.content}
+              onChange={handleEditorChange}
               onMount={handleEditorMount}
               options={{
                 minimap: { enabled: false },
@@ -821,7 +883,15 @@ const QueryEditor: React.FC<Props> = ({ tabId }) => {
         open={snippetOpen}
         onClose={() => setSnippetOpen(false)}
         onInsert={(sql) => {
-          updateQueryContent(tab.id, tab.content + '\n' + sql)
+          flushContentToStore()
+          const next = latestContentRef.current ? `${latestContentRef.current}\n${sql}` : sql
+          latestContentRef.current = next
+          setHasSql(Boolean(next.trim()))
+          const model = editorRef.current?.getModel?.()
+          if (model && model.getValue() !== next) {
+            model.setValue(next)
+          }
+          updateQueryContent(tab.id, next)
           setSnippetOpen(false)
         }}
       />

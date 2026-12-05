@@ -1,4 +1,5 @@
 import * as fs from 'fs'
+import * as os from 'os'
 import * as zlib from 'zlib'
 import { once } from 'events'
 import { mkdir, stat } from 'fs/promises'
@@ -9,6 +10,7 @@ import { stringify as stringifyStream } from 'csv-stringify'
 import { finished } from 'stream/promises'
 import * as XLSX from 'xlsx'
 import * as connectionManager from '../connection-manager'
+import * as logger from '../../utils/logger'
 import { cancelMultiStatementSql, executeSqlFile } from '../sql-script-executor'
 import { quoteId } from '../../utils/sql'
 import { formatNavicatDDL, formatTableStructureTitle, formatRecordsTitle, formatObjectTitle, isNumericColumnType } from './navicat-ddl'
@@ -703,6 +705,7 @@ async function queryInBatches(
 
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt += 1) {
     const conn = heldConn ?? await connectionManager.ensureConnection(connId)
+    let connectionTainted = false
     try {
       await conn.query(`USE ${quoteId(db)}`)
       if (consistentSnapshot) {
@@ -718,6 +721,7 @@ async function queryInBatches(
         const rawConnection = conn.connection as unknown as StreamableConnection
         const stream = rawConnection.query(baseSelect).stream({ highWaterMark: batchSize })
         let batch: RowRecord[] = []
+        let finishedStream = false
         try {
           for await (const row of stream as AsyncIterable<RowRecord>) {
             throwIfAborted(signal)
@@ -728,7 +732,11 @@ async function queryInBatches(
               batch = []
             }
           }
+          finishedStream = true
         } finally {
+          if (!finishedStream) {
+            connectionTainted = true
+          }
           stream.destroy()
         }
         if (batch.length) await onBatch(batch, offset)
@@ -753,25 +761,33 @@ async function queryInBatches(
       if (consistentSnapshot) await conn.commit()
       return
     } catch (err: any) {
-      if (consistentSnapshot) {
+      if (consistentSnapshot && !connectionTainted) {
         try { await conn.rollback() } catch { /* preserve original error */ }
       }
       // 流式读取已输出部分行时不能重试，否则会重复写出
       if (!consistentSnapshot && attempt < MAX_RETRIES && (cursorColumn || offset === 0) && connectionManager.isConnectionLostError(err)) {
+        connectionTainted = true
         continue
       }
       throw err
     } finally {
       if (!heldConn) {
-        try { conn.release() } catch { /* ignore */ }
+        if (connectionTainted) {
+          try { conn.destroy() } catch { /* ignore */ }
+        } else {
+          try { conn.release() } catch { /* ignore */ }
+        }
       }
     }
   }
 }
 
+const MAX_CSV_PREVIEW_SCAN_ROWS = 5000
+
 export async function previewImport(filePath: string, options?: { sheetName?: string; delimiter?: string; quote?: string; columns?: boolean }): Promise<{ columns: string[]; rows: Record<string, unknown>[]; totalRows: number; sheetNames?: string[] }> {
   const ext = path.extname(filePath).toLowerCase()
   if (ext === '.csv' || ext === '.tsv') {
+    const fileSize = (await stat(filePath)).size
     const input = fs.createReadStream(filePath, { encoding: 'utf-8' })
     const parser = parseStream({
       columns: options?.columns === false ? (header: string[]) => header.map((_value, index) => `column_${index + 1}`) : true,
@@ -780,6 +796,7 @@ export async function previewImport(filePath: string, options?: { sheetName?: st
       delimiter: options?.delimiter || (ext === '.tsv' ? '\t' : ','),
       quote: options?.quote || '"',
     })
+    input.on('error', (err) => parser.destroy(err))
     const rows: Record<string, unknown>[] = []
     let totalRows = 0
     input.pipe(parser)
@@ -787,9 +804,16 @@ export async function previewImport(filePath: string, options?: { sheetName?: st
       for await (const row of parser as AsyncIterable<Record<string, unknown>>) {
         totalRows += 1
         if (rows.length < IMPORT_PREVIEW_ROWS) rows.push(fromCsvRow(row as RowRecord))
+        if (totalRows >= MAX_CSV_PREVIEW_SCAN_ROWS) {
+          if (input.bytesRead > 0 && fileSize > input.bytesRead) {
+            totalRows = Math.round((totalRows / input.bytesRead) * fileSize)
+          }
+          break
+        }
       }
     } finally {
       input.destroy()
+      parser.destroy()
     }
     return { columns: rows.length ? Object.keys(rows[0]) : [], rows, totalRows }
   }
@@ -835,15 +859,49 @@ async function assertExcelFileSize(filePath: string): Promise<void> {
   }
 }
 
+const MAX_INSERT_PACKET_BYTES = 2 * 1024 * 1024
+const MAX_FAILED_REPORT_ROWS = 5000
+
+function estimateRowBytes(row: RowRecord, cols: string[]): number {
+  let bytes = cols.length * 4 + 16
+  for (const col of cols) {
+    const val = row[col]
+    if (typeof val === 'string') bytes += val.length * 2
+    else if (Buffer.isBuffer(val)) bytes += val.length * 2
+    else if (val !== null && val !== undefined) bytes += 16
+  }
+  return bytes
+}
+
 async function insertRowsBatch(conn: any, table: string, rows: RowRecord[]): Promise<number> {
   if (!rows.length) return 0
   const cols = Object.keys(rows[0])
   const colStr = cols.map(c => quoteId(c)).join(', ')
   const placeholder = `(${cols.map(() => '?').join(', ')})`
-  const placeholders = rows.map(() => placeholder).join(', ')
-  const values = rows.flatMap(r => cols.map(c => r[c] ?? null))
-  await conn.query(`INSERT INTO ${quoteId(table)} (${colStr}) VALUES ${placeholders}`, values)
-  return rows.length
+  let inserted = 0
+  let chunk: RowRecord[] = []
+  let chunkBytes = colStr.length + 64
+
+  const flushChunk = async () => {
+    if (!chunk.length) return
+    const placeholders = chunk.map(() => placeholder).join(', ')
+    const values = chunk.flatMap(r => cols.map(c => r[c] ?? null))
+    await conn.query(`INSERT INTO ${quoteId(table)} (${colStr}) VALUES ${placeholders}`, values)
+    inserted += chunk.length
+    chunk = []
+    chunkBytes = colStr.length + 64
+  }
+
+  for (const row of rows) {
+    const rowBytes = estimateRowBytes(row, cols)
+    if (chunk.length > 0 && chunkBytes + rowBytes > MAX_INSERT_PACKET_BYTES) {
+      await flushChunk()
+    }
+    chunk.push(row)
+    chunkBytes += rowBytes
+  }
+  await flushChunk()
+  return inserted
 }
 
 function mapImportRow(row: RowRecord, mapping?: Record<string, string>): RowRecord {
@@ -898,26 +956,57 @@ async function insertImportBatch(conn: any, table: string, rows: RowRecord[], ig
 
 async function writeFailedRowsReport(filePath: string, failed: FailedImportRow[]): Promise<string | undefined> {
   if (!failed.length) return undefined
-  const reportPath = `${filePath}.errors.csv`
-  const tmpPath = createTemporaryExportPath(reportPath)
-  const out = fs.createWriteStream(tmpPath, { encoding: 'utf-8' })
-  const csv = stringifyStream({ header: true })
-  csv.pipe(out)
-  try {
-    for (const item of failed) {
-      if (!csv.write({ ...item.row, __error: item.error })) await once(csv, 'drain')
+  const writeToTarget = async (reportPath: string): Promise<string> => {
+    const tmpPath = createTemporaryExportPath(reportPath)
+    const out = fs.createWriteStream(tmpPath, { encoding: 'utf-8' })
+    const csv = stringifyStream({ header: true })
+    let streamErr: Error | null = null
+    const onErr = (err: Error) => {
+      if (!streamErr) streamErr = err
+      csv.destroy(err)
+      out.destroy(err)
     }
-    csv.end()
-    await finished(out)
-    await commitTemporaryExport(tmpPath, reportPath)
-    return reportPath
-  } catch (error) {
-    csv.destroy()
-    out.destroy()
-    throw error
-  } finally {
-    await removeTemporaryExport(tmpPath)
+    csv.on('error', onErr)
+    out.on('error', onErr)
+    csv.pipe(out)
+    try {
+      for (const item of failed) {
+        if (streamErr) throw streamErr
+        if (!csv.write({ ...item.row, __error: item.error })) await once(csv, 'drain')
+      }
+      csv.end()
+      await finished(out)
+      if (streamErr) throw streamErr
+      await commitTemporaryExport(tmpPath, reportPath)
+      return reportPath
+    } catch (error) {
+      csv.destroy()
+      out.destroy()
+      throw error
+    } finally {
+      await removeTemporaryExport(tmpPath)
+    }
   }
+
+  try {
+    return await writeToTarget(`${filePath}.errors.csv`)
+  } catch (err) {
+    // 若源文件目录只读，降级写到系统临时目录，避免导致已提交的导入任务报错
+    logger.warn(`[import-export] 无法在源目录写入错误报告，尝试降级到临时目录: ${(err as Error).message}`)
+    try {
+      const fallbackPath = path.join(os.tmpdir(), `${path.basename(filePath)}.${Date.now()}.errors.csv`)
+      return await writeToTarget(fallbackPath)
+    } catch (fallbackErr) {
+      logger.warn(`[import-export] 错误报告写入失败: ${(fallbackErr as Error).message}`)
+      return undefined
+    }
+  }
+}
+
+function appendFailedRows(target: FailedImportRow[], incoming: FailedImportRow[]): void {
+  if (!incoming.length || target.length >= MAX_FAILED_REPORT_ROWS) return
+  const remaining = MAX_FAILED_REPORT_ROWS - target.length
+  target.push(...incoming.slice(0, remaining))
 }
 
 export async function importCSV(connId: string, db: string, table: string, filePath: string, options?: ImportFileOptions): Promise<{ imported: number; errors: number; errorReportPath?: string }> {
@@ -933,6 +1022,7 @@ export async function importCSV(connId: string, db: string, table: string, fileP
   })
   const batchSize = getImportBatchSize(options)
 
+  input.on('error', (err) => parser.destroy(err))
   input.pipe(parser)
 
   try {
@@ -959,7 +1049,7 @@ export async function importCSV(connId: string, db: string, table: string, fileP
         const result = await insertImportBatch(conn, table, batch, options?.ignoreErrors === true)
         imported += result.imported
         errors += result.errors
-        failed.push(...result.failed)
+        appendFailedRows(failed, result.failed)
         options?.onProgress?.({ current: Math.min(input.bytesRead, fileSize), total: fileSize, fail: errors, stage: 'reading' })
         batch = []
       }
@@ -969,7 +1059,7 @@ export async function importCSV(connId: string, db: string, table: string, fileP
       const result = await insertImportBatch(conn, table, batch, options?.ignoreErrors === true)
       imported += result.imported
       errors += result.errors
-      failed.push(...result.failed)
+      appendFailedRows(failed, result.failed)
     }
 
     if (options?.atomic) await conn.commit()
@@ -982,6 +1072,7 @@ export async function importCSV(connId: string, db: string, table: string, fileP
     throw error
   } finally {
     input.destroy()
+    parser.destroy()
     conn.release()
   }
 }
@@ -1008,14 +1099,15 @@ export async function importExcel(connId: string, db: string, table: string, fil
     let errors = 0
     const failed: FailedImportRow[] = []
     const batchSize = getImportBatchSize(options)
-    while (rows.length > 0) {
+    const totalRows = Math.max(rows.length, 1)
+    for (let offset = 0; offset < rows.length; offset += batchSize) {
       throwIfAborted(options?.signal)
-      const batch = rows.splice(0, batchSize).map((row) => mapImportRow(row, options?.columnMapping))
+      const batch = rows.slice(offset, offset + batchSize).map((row) => mapImportRow(row, options?.columnMapping))
       const result = await insertImportBatch(conn, table, batch, options?.ignoreErrors === true)
       imported += result.imported
       errors += result.errors
-      failed.push(...result.failed)
-      options?.onProgress?.({ current: imported + errors, total: Math.max(imported + errors + rows.length, 1), fail: errors, stage: 'executing' })
+      appendFailedRows(failed, result.failed)
+      options?.onProgress?.({ current: imported + errors, total: totalRows, fail: errors, stage: 'executing' })
     }
     if (options?.atomic) await conn.commit()
     return { imported, errors, errorReportPath: await writeFailedRowsReport(filePath, failed) }
@@ -1044,8 +1136,14 @@ export async function importSQL(connId: string, db: string, filePath: string, op
       callback(null, chunk)
     },
   })
+  let pipelineError: Error | null = null
+  const onPipelineDone = (err: NodeJS.ErrnoException | null) => {
+    if (err && !options?.signal?.aborted) {
+      pipelineError = err
+    }
+  }
   const gunzip = filePath.toLowerCase().endsWith('.gz') ? zlib.createGunzip() : null
-  const input = gunzip ? pipeline(source, counter, gunzip, () => {}) : pipeline(source, counter, () => {})
+  const input = gunzip ? pipeline(source, counter, gunzip, onPipelineDone) : pipeline(source, counter, onPipelineDone)
   const abortSql = () => {
     const error = new Error('任务已取消')
     source.destroy(error)
@@ -1066,9 +1164,14 @@ export async function importSQL(connId: string, db: string, filePath: string, op
         executionId: options?.taskId,
       },
     )
+    if (pipelineError) {
+      throw new Error(`读取或解压 SQL 文件失败：${(pipelineError as Error).message}`)
+    }
   } finally {
     options?.signal?.removeEventListener('abort', abortSql)
     source.destroy()
+    counter.destroy()
+    gunzip?.destroy()
   }
   if (result.errors > 0 && options?.ignoreErrors !== true) {
     throw new Error(result.firstError || 'SQL 导入失败')
@@ -1091,20 +1194,31 @@ export async function exportToCSV(connId: string, db: string, sql: string, fileP
     if (table) {
       const out = fs.createWriteStream(tmpPath, { encoding: 'utf-8' })
       const csv = stringifyStream({ header: options?.headers !== false, delimiter: options?.delimiter || ',', quote: options?.quote || '"' })
+      let streamErr: Error | null = null
+      const onStreamErr = (err: Error) => {
+        if (!streamErr) streamErr = err
+        csv.destroy(err)
+        out.destroy(err)
+      }
+      csv.on('error', onStreamErr)
+      out.on('error', onStreamErr)
       csv.pipe(out)
       let success = false
 
       try {
         await queryInBatches(connId, db, table, EXPORT_BATCH_SIZE, async (rows) => {
           throwIfAborted(options?.signal)
+          if (streamErr) throw streamErr
           for (const row of rows) {
             if (!csv.write(toCsvRow(row))) {
               await once(csv, 'drain')
             }
           }
         }, undefined, options?.signal, options?.consistentSnapshot)
+        if (streamErr) throw streamErr
         csv.end()
         await finished(out)
+        if (streamErr) throw streamErr
         success = true
       } finally {
         if (!success) {
@@ -1118,14 +1232,25 @@ export async function exportToCSV(connId: string, db: string, sql: string, fileP
 
     const out = fs.createWriteStream(tmpPath, { encoding: 'utf-8' })
     const csv = stringifyStream({ header: options?.headers !== false, delimiter: options?.delimiter || ',', quote: options?.quote || '"' })
+    let streamErr: Error | null = null
+    const onStreamErr = (err: Error) => {
+      if (!streamErr) streamErr = err
+      csv.destroy(err)
+      out.destroy(err)
+    }
+    csv.on('error', onStreamErr)
+    out.on('error', onStreamErr)
     csv.pipe(out)
     let success = false
     try {
       await streamQueryRows(connId, db, sql, async (row) => {
+        if (streamErr) throw streamErr
         if (!csv.write(toCsvRow(row))) await once(csv, 'drain')
       }, options?.signal)
+      if (streamErr) throw streamErr
       csv.end()
       await finished(out)
+      if (streamErr) throw streamErr
       success = true
     } finally {
       if (!success) {

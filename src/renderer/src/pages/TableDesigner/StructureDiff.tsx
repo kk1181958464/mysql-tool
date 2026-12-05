@@ -15,8 +15,8 @@ interface Props {
 }
 
 export const StructureDiff: React.FC<Props> = ({ open, onClose, original, current }) => {
-  const { selectedDatabase } = useAppStore()
-  const { activeConnectionId } = useConnectionStore()
+  const selectedDatabase = useAppStore((s) => s.selectedDatabase)
+  const activeConnectionId = useConnectionStore((s) => s.activeConnectionId)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
 

@@ -2,29 +2,38 @@ import { useEffect } from 'react'
 import { useConnectionStore } from '../stores/connection.store'
 
 export function useConnection() {
-  const store = useConnectionStore()
+  const connections = useConnectionStore((s) => s.connections)
+  const activeConnectionId = useConnectionStore((s) => s.activeConnectionId)
+  const connectionStatuses = useConnectionStore((s) => s.connectionStatuses)
+  const connect = useConnectionStore((s) => s.connect)
+  const disconnect = useConnectionStore((s) => s.disconnect)
+  const testConnection = useConnectionStore((s) => s.testConnection)
+  const saveConnection = useConnectionStore((s) => s.saveConnection)
+  const deleteConnection = useConnectionStore((s) => s.deleteConnection)
+  const setActiveConnection = useConnectionStore((s) => s.setActiveConnection)
+  const loadConnections = useConnectionStore((s) => s.loadConnections)
 
   useEffect(() => {
-    store.loadConnections()
-  }, [])
+    loadConnections()
+  }, [loadConnections])
 
-  const activeConnection = store.connections.find((c) => c.id === store.activeConnectionId) ?? null
-  const activeStatus = store.activeConnectionId
-    ? store.connectionStatuses[store.activeConnectionId] ?? null
+  const activeConnection = connections.find((c) => c.id === activeConnectionId) ?? null
+  const activeStatus = activeConnectionId
+    ? connectionStatuses[activeConnectionId] ?? null
     : null
 
   return {
-    connections: store.connections,
+    connections,
     activeConnection,
-    activeConnectionId: store.activeConnectionId,
+    activeConnectionId,
     activeStatus,
-    connectionStatuses: store.connectionStatuses,
-    connect: store.connect,
-    disconnect: store.disconnect,
-    testConnection: store.testConnection,
-    saveConnection: store.saveConnection,
-    deleteConnection: store.deleteConnection,
-    setActiveConnection: store.setActiveConnection,
-    loadConnections: store.loadConnections,
+    connectionStatuses,
+    connect,
+    disconnect,
+    testConnection,
+    saveConnection,
+    deleteConnection,
+    setActiveConnection,
+    loadConnections,
   }
 }

@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback, useRef, useMemo } from 'react'
-import { Table, Input, Button, DateTimePicker, Modal, Toast, toast, Alert, Select, Tooltip } from '../../components/ui'
+import { Table, Button, Modal, Toast, toast, Alert, Select, Tooltip } from '../../components/ui'
 import { PlusOutlined, DeleteOutlined, SaveOutlined, MoreOutlined, SearchOutlined, CloseOutlined, ExportOutlined, CodeOutlined, ProfileOutlined, UndoOutlined, CopyOutlined, LeftOutlined, RightOutlined } from '@ant-design/icons'
 import { api } from '../../utils/ipc'
 import type { QueryResult } from '../../../../shared/types/query'
@@ -10,7 +10,6 @@ import { useAppStore } from '../../stores/app.store'
 import { useDatabaseStore } from '../../stores/database.store'
 import { useTabStore } from '../../stores/tab.store'
 import type { PaginationMode } from '../../../../shared/constants'
-import tableTransformWorker from '../../workers/table-transform.worker?worker'
 import { buildKeysetPredicate, compareDirection, escSQL, parseSort, quoteId } from './table-pagination'
 import {
   buildSimpleFilterWhere,
@@ -24,6 +23,8 @@ import {
 import { parseClipboardGrid } from './table-clipboard'
 import { RowDetailPanel } from './RowDetailPanel'
 import { ColumnPicker } from './ColumnPicker'
+import { EditableCell, fmtValue, isBinaryValue, isDateValue } from './EditableCell'
+import { TableSearchBox, TablePageJumpInput } from './TableControls'
 import { fitMenuToViewport } from '../../utils/context-menu'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { formatErrorSummary, getErrorMessage } from '../../utils/error-info'
@@ -56,50 +57,6 @@ const singlePrimaryKey = (columns?: Array<{ name: string; primaryKey?: boolean }
   return keys.length === 1 ? keys[0].name : undefined
 }
 
-// duck typing 检测 Date（IPC序列化后 instanceof 可能失效）
-const isDateValue = (val: unknown): val is Date =>
-  val !== null && val !== undefined && typeof (val as any).getTime === 'function'
-
-const pad2 = (n: number) => n.toString().padStart(2, '0')
-
-const fmtDate = (d: Date) =>
-  `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
-
-const fmtDT = (d: Date) =>
-  `${fmtDate(d)} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`
-
-const MAX_CELL_DISPLAY_LENGTH = 500
-
-const isBinaryValue = (val: unknown): val is Uint8Array =>
-  val instanceof Uint8Array || (typeof val === 'object' && val !== null && (val as { type?: string }).type === 'Buffer' && Array.isArray((val as { data?: unknown }).data))
-
-const binaryLength = (val: Uint8Array | { data: unknown[] }) => (val instanceof Uint8Array ? val.length : val.data.length)
-
-const fmtValue = (val: unknown, isDateOnly = false): string => {
-  if (val === null || val === undefined) return ''
-  if (isBinaryValue(val)) return `(BLOB ${binaryLength(val as Uint8Array).toLocaleString()} 字节)`
-  // mysql2 may return JSON columns as objects. String(object) produces
-  // "[object Object]", which hides the actual value in the data grid.
-  if (typeof val === 'object' && !isDateValue(val)) {
-    try {
-      return JSON.stringify(val)
-    } catch {
-      return String(val)
-    }
-  }
-  if (typeof val === 'string') {
-    // 已经是格式化字符串（来自 pendingChanges），直接返回
-    if (/^\d{4}-\d{2}-\d{2}/.test(val)) return val
-  }
-  if (isDateValue(val)) return isDateOnly ? fmtDate(val) : fmtDT(val)
-  const s = String(val)
-  if (/^[A-Z][a-z]{2}\s[A-Z][a-z]{2}\s\d/.test(s)) {
-    const d = new Date(s)
-    if (!isNaN(d.getTime())) return isDateOnly ? fmtDate(d) : fmtDT(d)
-  }
-  return s
-}
-
 const isNumericType = (type: string) => /int|decimal|float|double|numeric|real|bit|serial/i.test(type)
 
 const isElementVisible = (el: HTMLElement | null): boolean => {
@@ -107,38 +64,8 @@ const isElementVisible = (el: HTMLElement | null): boolean => {
   return !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length)
 }
 
-// SQL 转义
-// 常量 style 提取到模块级，避免每次渲染创建新引用
-const cellStyle: React.CSSProperties = {
-  cursor: 'text', display: 'block', minHeight: 20, padding: '1px 2px',
-  transition: 'background-color 0.1s ease, box-shadow 0.1s ease',
-}
-const cellStyleSelected: React.CSSProperties = {
-  ...cellStyle,
-  background: 'var(--accent-bg)',
-  boxShadow: 'inset 2px 0 0 var(--accent)',
-}
-const cellStyleUpdated: React.CSSProperties = {
-  ...cellStyle,
-  background: 'color-mix(in srgb, var(--warning) 18%, transparent)',
-  animation: 'cell-flash 900ms var(--ease-out)',
-}
-const cellStyleSelectedUpdated: React.CSSProperties = {
-  ...cellStyleSelected,
-  boxShadow: 'inset 2px 0 0 var(--accent), inset 0 0 0 1px color-mix(in srgb, var(--warning) 80%, transparent)',
-}
-const nullStyle: React.CSSProperties = { color: 'var(--text-muted)', fontStyle: 'italic' }
-const editingCellStyle: React.CSSProperties = {
-  fontSize: 12, color: 'var(--text-primary)', padding: '1px 2px', minHeight: 20,
-}
-const editInputStyle: React.CSSProperties = {
-  width: '100%', padding: '2px 4px', border: '1px solid var(--accent)',
-  borderRadius: 3, background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: 12,
-  outline: 'none', fontFamily: 'Consolas, Monaco, monospace',
-}
-const placeholderStyle: React.CSSProperties = { color: 'var(--text-muted)' }
-const TABLEDATA_VIRTUAL_THRESHOLD = 400
-const TABLEDATA_WORKER_THRESHOLD = 2000
+const TABLEDATA_VIRTUAL_THRESHOLD = 100
+const EMPTY_COLUMN_DETAILS: ColumnDetail[] = []
 
 const toCellKey = (rowKey: string, colName: string) => JSON.stringify([rowKey, colName])
 const toCellDomId = (rowKey: string, colName: string) => encodeURIComponent(toCellKey(rowKey, colName))
@@ -161,168 +88,6 @@ const parseCellKey = (cellKey: string): { rowKey: string; colName: string } | nu
   return { rowKey, colName }
 }
 
-const isTypingTarget = (target: EventTarget | null): boolean =>
-  target instanceof HTMLElement && Boolean(target.closest('input, textarea, select, [contenteditable="true"], .monaco-editor'))
-
-// 可编辑单元格 - Navicat 风格
-const EditableCell: React.FC<{
-  value: unknown
-  colType?: string
-  cellDomId: string
-  isSelected: boolean
-  isFocused: boolean
-  isRecentlyUpdated: boolean
-  onSelect: (shiftKey: boolean) => void
-  onSave: (newValue: unknown) => void
-  onDirtyChange: (isDirty: boolean) => void
-  onContextMenu: (e: React.MouseEvent) => void
-}> = React.memo(({ value, colType = '', cellDomId, isSelected, isFocused, isRecentlyUpdated, onSelect, onSave, onDirtyChange, onContextMenu }) => {
-  const [editing, setEditing] = useState(false)
-  const lowerType = colType.toLowerCase()
-  const mysqlTypeCode = Number(lowerType)
-  const isMysqlDateCode = Number.isFinite(mysqlTypeCode) && [7, 10, 12].includes(mysqlTypeCode)
-  const isDateOnly = lowerType === 'date' || lowerType === '10'
-  const isDT = isDateOnly || isMysqlDateCode || lowerType.includes('datetime') || lowerType.includes('timestamp')
-  const [inputValue, setInputValue] = useState('')
-  const initialInputRef = useRef('')
-  const [anchorRect, setAnchorRect] = useState<{ left: number; right: number; top: number; bottom: number } | null>(null)
-  const cellRef = useRef<HTMLDivElement>(null)
-
-  const displayValue = useMemo(() => fmtValue(value, isDateOnly), [value, isDateOnly])
-  const isBinary = isBinaryValue(value)
-  const shownValue = displayValue.length > MAX_CELL_DISPLAY_LENGTH ? `${displayValue.slice(0, MAX_CELL_DISPLAY_LENGTH)}…` : displayValue
-
-  const enterEditing = useCallback(() => {
-    if (isBinary) return
-    window.dispatchEvent(new Event('app:close-context-menus'))
-    document.dispatchEvent(new Event('app:close-context-menus'))
-    document.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, view: window }))
-    document.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }))
-    if (cellRef.current) {
-      const r = cellRef.current.getBoundingClientRect()
-      setAnchorRect({ left: r.left, right: r.right, top: r.top, bottom: r.bottom })
-    }
-    setEditing(true)
-  }, [isBinary])
-
-  const isInputChanged = useCallback((val: string) => {
-    if (val === initialInputRef.current) return false
-    if (value === null && val === '') return false
-    return val !== displayValue
-  }, [value, displayValue])
-
-  const commitText = useCallback((val: string) => {
-    if (isInputChanged(val)) onSave(val)
-    onDirtyChange(false)
-    setEditing(false)
-  }, [isInputChanged, onSave, onDirtyChange])
-
-  const commitDatePicker = useCallback((val: string) => {
-    if (val !== displayValue) {
-      onSave(val)
-    }
-    onDirtyChange(false)
-    setEditing(false)
-  }, [displayValue, onSave, onDirtyChange])
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') { e.preventDefault(); commitText(inputValue) }
-    if (e.key === 'Escape') {
-      onDirtyChange(false)
-      setEditing(false)
-    }
-  }
-
-  useEffect(() => {
-    if (!editing) {
-      onDirtyChange(false)
-      return
-    }
-    onDirtyChange(isInputChanged(inputValue))
-  }, [editing, inputValue, isInputChanged, onDirtyChange])
-
-  // 选中状态下，按键直接输入（替换值）— 仅 focused 单元格
-  useEffect(() => {
-    if (!isFocused || editing) return
-    const handler = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return
-      if (isTypingTarget(e.target) || isTypingTarget(document.activeElement)) return
-      if (cellRef.current && cellRef.current.offsetParent === null) return
-      if (isBinary && e.key !== 'Delete') return
-      if (document.querySelector('.ui-modal-overlay')) return
-      if (e.key.length === 1) {
-        e.preventDefault()
-        enterEditing()
-        initialInputRef.current = isDT ? '' : (value === null ? '' : displayValue)
-        setInputValue(isDT ? '' : e.key)
-      } else if (e.key === 'F2' || e.key === 'Enter') {
-        e.preventDefault()
-        enterEditing()
-        initialInputRef.current = isDT ? displayValue : (value === null ? '' : displayValue)
-        setInputValue(initialInputRef.current)
-      } else if (e.key === 'Delete') {
-        e.preventDefault()
-        onSave(null)
-      }
-    }
-    document.addEventListener('keydown', handler)
-    return () => document.removeEventListener('keydown', handler)
-  }, [isFocused, editing, value, isDT, displayValue, onSave])
-
-  if (editing) {
-    if (isDT) {
-      return (
-        <div ref={cellRef} style={editingCellStyle}>
-          {displayValue || <span style={placeholderStyle}>选择日期...</span>}
-          <DateTimePicker
-            value={displayValue || undefined}
-            dateOnly={isDateOnly}
-            anchorRect={anchorRect || undefined}
-            onConfirm={commitDatePicker}
-            onCancel={() => {
-              onDirtyChange(false)
-              setEditing(false)
-            }}
-          />
-        </div>
-      )
-    }
-    return (
-      <input
-        type="text"
-        autoFocus
-        value={inputValue}
-        onChange={(e) => setInputValue(e.target.value)}
-        onBlur={() => commitText(inputValue)}
-        onKeyDown={handleKeyDown}
-        style={editInputStyle}
-      />
-    )
-  }
-
-  const displayStyle = isSelected
-    ? (isRecentlyUpdated ? cellStyleSelectedUpdated : cellStyleSelected)
-    : (isRecentlyUpdated ? cellStyleUpdated : cellStyle)
-
-  return (
-    <div
-      ref={cellRef}
-      data-cell-id={cellDomId}
-      onClick={(e) => { e.stopPropagation(); onSelect(e.shiftKey) }}
-      onDoubleClick={() => {
-        window.dispatchEvent(new Event('app:close-context-menus'))
-        enterEditing()
-        initialInputRef.current = isDT ? displayValue : (value === null ? '' : displayValue)
-        setInputValue(initialInputRef.current)
-      }}
-      onContextMenu={onContextMenu}
-      style={displayStyle}
-    >
-      {value === null ? <span style={nullStyle}>NULL</span> : shownValue}
-    </div>
-  )
-}, (prev, next) => prev.value === next.value && prev.cellDomId === next.cellDomId && prev.isSelected === next.isSelected && prev.isFocused === next.isFocused && prev.colType === next.colType && prev.isRecentlyUpdated === next.isRecentlyUpdated)
-
 export const TableData: React.FC<Props> = ({ tabId, connectionId, database, table, refreshVersion = 0 }) => {
   const [result, setResult] = useState<QueryResult | null>(null)
   const [loading, setLoading] = useState(false)
@@ -330,9 +95,10 @@ export const TableData: React.FC<Props> = ({ tabId, connectionId, database, tabl
   const defaultRowsPerPage = useAppStore((s) => s.rowsPerPage)
   const [rowsPerPage, setRowsPerPage] = useState(defaultRowsPerPage)
   const paginationMode = useAppStore((s) => s.paginationMode)
-  const { loadColumns, columns: columnCache } = useDatabaseStore()
+  const columnCacheKey = `${connectionId}:${database}:${table}`
+  const loadColumns = useDatabaseStore((s) => s.loadColumns)
+  const cachedColumns = useDatabaseStore((s) => s.columns[columnCacheKey] ?? EMPTY_COLUMN_DETAILS)
   const setDataDirty = useTabStore((s) => s.setDataDirty)
-  const [jumpPage, setJumpPage] = useState('')
   const [filterMode, setFilterMode] = useState<FilterMode>('simple')
   const [simpleFilterTree, setSimpleFilterTree] = useState<SimpleFilterGroup>(getDefaultSimpleFilterGroup())
   const [appliedSimpleFilterTree, setAppliedSimpleFilterTree] = useState<SimpleFilterGroup>(getDefaultSimpleFilterGroup())
@@ -370,10 +136,8 @@ export const TableData: React.FC<Props> = ({ tabId, connectionId, database, tabl
   const [hasNextPage, setHasNextPage] = useState(false)
   const [lastQueryMode, setLastQueryMode] = useState<EffectivePagination>('offset')
   const [paginationFallbackHint, setPaginationFallbackHint] = useState('')
-  const [transformedBaseRows, setTransformedBaseRows] = useState<Array<Record<string, unknown>>>([])
   const [pendingPaginationHint, setPendingPaginationHint] = useState('')
   const [visibleColumnNames, setVisibleColumnNames] = useState<Set<string>>(new Set())
-  const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   const [lastSql, setLastSql] = useState('')
   const [sqlOpen, setSqlOpen] = useState(false)
@@ -382,23 +146,16 @@ export const TableData: React.FC<Props> = ({ tabId, connectionId, database, tabl
   const addQueryTab = useTabStore((s) => s.addQueryTab)
   const knownColumnNamesRef = useRef<Set<string>>(new Set())
   const fetchRequestIdRef = useRef(0)
-  const transformJobIdRef = useRef(0)
-
-  const columnCacheKey = useMemo(
-    () => `${connectionId}:${database}:${table}`,
-    [connectionId, database, table]
-  )
 
   const columnDetailsByName = useMemo(() => {
     const map = new Map<string, ColumnDetail>()
-    ;((columnCache[columnCacheKey] || []) as ColumnDetail[]).forEach((c) => map.set(c.name, c))
+    cachedColumns.forEach((c) => map.set(c.name, c))
     return map
-  }, [columnCache, columnCacheKey])
+  }, [cachedColumns])
 
   useEffect(() => {
     knownColumnNamesRef.current = new Set()
     setVisibleColumnNames(new Set())
-    setSearchInput('')
     setSearch('')
     setDetailRowKey(null)
   }, [connectionId, database, table])
@@ -465,7 +222,6 @@ export const TableData: React.FC<Props> = ({ tabId, connectionId, database, tabl
     setResult(null)
     setLoading(false)
     setPage(1)
-    setJumpPage('')
     setFilterMode('simple')
     setSimpleFilterTree(emptyFilter)
     setAppliedSimpleFilterTree(cloneSimpleFilterGroup(emptyFilter))
@@ -500,7 +256,6 @@ export const TableData: React.FC<Props> = ({ tabId, connectionId, database, tabl
     setHasNextPage(false)
     setLastQueryMode('offset')
     setPaginationFallbackHint('')
-    setTransformedBaseRows([])
     setPendingPaginationHint('')
     countCacheRef.current.clear()
     if (clearUpdatedTimerRef.current !== null) {
@@ -716,7 +471,6 @@ export const TableData: React.FC<Props> = ({ tabId, connectionId, database, tabl
       if (resolvedMode === 'offset' || action === 'reset') {
         const nextPage = fallbackPage ?? (action === 'reset' ? 1 : page)
         setPage(nextPage)
-        setJumpPage(String(nextPage))
       }
       setResult(res)
       const pageValue = fallbackPage ?? (action === 'reset' ? 1 : page)
@@ -754,18 +508,7 @@ export const TableData: React.FC<Props> = ({ tabId, connectionId, database, tabl
   }, [refreshVersion, countCacheKey, fetchData, page])
 
   useEffect(() => {
-    if (paginationMode === 'auto' && !result) {
-      setPage(1)
-      setJumpPage('')
-      setCursor(null)
-      setHasNextPage(false)
-      setPaginationFallbackHint('')
-      fetchData('reset')
-      return
-    }
-
     setPage(1)
-    setJumpPage('')
     setCursor(null)
     setHasNextPage(false)
     setPaginationFallbackHint('')
@@ -801,41 +544,9 @@ export const TableData: React.FC<Props> = ({ tabId, connectionId, database, tabl
     return pkCols.length ? rowKeyOf(record) : String(record._rowIndex)
   }, [pkCols.length, rowKeyOf])
 
-  const baseRowsWithIndex = useMemo(
+  const normalizedBaseRows = useMemo(
     () => (result?.rows.map((row, index) => ({ ...row, _rowIndex: index })) || []),
     [result?.rows]
-  )
-
-  useEffect(() => {
-    setTransformedBaseRows([])
-    if (!baseRowsWithIndex.length) return
-
-    if (baseRowsWithIndex.length < TABLEDATA_WORKER_THRESHOLD) {
-      setTransformedBaseRows(baseRowsWithIndex)
-      return
-    }
-
-    const worker = new tableTransformWorker()
-    const nextJobId = transformJobIdRef.current + 1
-    transformJobIdRef.current = nextJobId
-    const jobId = `table-data-${nextJobId}`
-
-    worker.onmessage = (event: MessageEvent<{ id: string; rows: Array<Record<string, unknown>> }>) => {
-      if (event.data.id !== jobId) return
-      setTransformedBaseRows(event.data.rows)
-      worker.terminate()
-    }
-
-    worker.postMessage({ id: jobId, rows: baseRowsWithIndex })
-
-    return () => {
-      worker.terminate()
-    }
-  }, [baseRowsWithIndex])
-
-  const normalizedBaseRows = useMemo(
-    () => (transformedBaseRows.length ? transformedBaseRows : baseRowsWithIndex),
-    [transformedBaseRows, baseRowsWithIndex]
   )
 
   const tableDataSource = useMemo(
@@ -927,7 +638,6 @@ export const TableData: React.FC<Props> = ({ tabId, connectionId, database, tabl
 
   const applyWhereFilter = useCallback((nextFilterMode: FilterMode, nextSimpleFilterTree: SimpleFilterGroup, nextWhereInput: string) => {
     setPage(1)
-    setJumpPage('1')
     setCursor(null)
     setFilterMode(nextFilterMode)
     if (nextFilterMode === 'advanced') {
@@ -991,7 +701,6 @@ export const TableData: React.FC<Props> = ({ tabId, connectionId, database, tabl
   const handleClearFilter = useCallback(() => {
     const emptyGroup = getDefaultSimpleFilterGroup()
     setPage(1)
-    setJumpPage('1')
     setCursor(null)
     setFilterMode('simple')
     setSimpleFilterTree(emptyGroup)
@@ -1071,9 +780,8 @@ export const TableData: React.FC<Props> = ({ tabId, connectionId, database, tabl
     }
     setPendingChanges(prev => {
       const next = new Map(prev)
-      const existing = next.get(key) || {}
-      existing[colName] = newValue
-      next.set(key, existing)
+      const existing = next.get(key)
+      next.set(key, { ...existing, [colName]: newValue })
       return next
     })
   }, [pk])
@@ -1193,12 +901,14 @@ export const TableData: React.FC<Props> = ({ tabId, connectionId, database, tabl
     if (!pk || changedRowKeys.length === 0 || !connectionId || !database || !table) return
     const uniqueKeys = Array.from(new Set(changedRowKeys.filter(Boolean)))
     if (uniqueKeys.length === 0) return
+    const reqId = fetchRequestIdRef.current
     const whereClause = uniqueKeys
       .map((k) => `(${Object.entries(whereFromKey(k)).map(([name, value]) => `${quoteId(name)} = ${escSQL(value)}`).join(' AND ')})`)
       .join(' OR ')
     const sql = `SELECT * FROM ${quoteId(table)} WHERE ${whereClause}`
     try {
       const res = await api.query.execute(connectionId, sql, database)
+      if (fetchRequestIdRef.current !== reqId) return
       if (!res.rows?.length) return
       const rowMap = new Map<string, Record<string, unknown>>()
       res.rows.forEach((row) => rowMap.set(rowKeyOf(row), row))
@@ -1259,19 +969,28 @@ export const TableData: React.FC<Props> = ({ tabId, connectionId, database, tabl
           toast.warning(`有 ${updateItems.length - matched} 行未找到匹配记录，可能已被其他人修改或删除`)
         }
       }
-      // 保存新增行：需要拿到数据库真实主键，静默刷新一次
+      // 保存新增行：同列结构合并走 batchInsert，需要拿到数据库真实主键故静默刷新一次
       if (hasInserts) {
         const submittedRows = newRows
-        for (const row of submittedRows) {
+        const payloads = submittedRows.map((row) => {
           const data: Record<string, unknown> = {}
           for (const col of cols) {
             if (row[col.name] === undefined) continue
             data[col.name] = row[col.name]
           }
-          if (Object.keys(data).length > 0) {
-            await api.data.insert(connectionId, database, table, data)
-          } else {
-            await api.query.execute(connectionId, `INSERT INTO ${quoteId(table)} () VALUES ()`, database)
+          return data
+        })
+        const firstKeys = payloads.length > 0 ? Object.keys(payloads[0]).sort().join('\0') : ''
+        const canBatchInsert = payloads.length > 1 && firstKeys.length > 0 && payloads.every((d) => Object.keys(d).sort().join('\0') === firstKeys)
+        if (canBatchInsert) {
+          await api.data.batchInsert(connectionId, database, table, payloads)
+        } else {
+          for (const data of payloads) {
+            if (Object.keys(data).length > 0) {
+              await api.data.insert(connectionId, database, table, data)
+            } else {
+              await api.query.execute(connectionId, `INSERT INTO ${quoteId(table)} () VALUES ()`, database)
+            }
           }
         }
         const submittedKeys = new Set(submittedRows.map((row) => row._newKey))
@@ -1589,8 +1308,10 @@ export const TableData: React.FC<Props> = ({ tabId, connectionId, database, tabl
     const cells = Array.from(selectedCells).map(parseCellKey).filter((c): c is { rowKey: string; colName: string } => !!c)
     if (!cells.length) return
     const colOrder = visibleColumnList.map((c) => c.name)
-    const rows = allRowKeys.filter((k) => cells.some((c) => c.rowKey === k))
-    const cols = colOrder.filter((n) => cells.some((c) => c.colName === n))
+    const rowSet = new Set(cells.map((c) => c.rowKey))
+    const colSet = new Set(cells.map((c) => c.colName))
+    const rows = allRowKeys.filter((k) => rowSet.has(k))
+    const cols = colOrder.filter((n) => colSet.has(n))
     const picked = new Set(cells.map((c) => toCellKey(c.rowKey, c.colName)))
     const text = rows.map((r) => cols.map((c) => (picked.has(toCellKey(r, c)) ? textOf(currentValue(r, c), c) : '')).join('\t')).join('\n')
     await writeClipboard(text, cells.length === 1 ? '已复制' : `已复制 ${cells.length} 个单元格`)
@@ -1916,10 +1637,9 @@ export const TableData: React.FC<Props> = ({ tabId, connectionId, database, tabl
     setDetailRowKey(key)
   }
 
-  const clearSearch = () => {
-    setSearchInput('')
+  const clearSearch = useCallback(() => {
     setSearch('')
-  }
+  }, [])
 
   const clearSort = () => {
     setOrderBy('')
@@ -1947,15 +1667,13 @@ export const TableData: React.FC<Props> = ({ tabId, connectionId, database, tabl
     fetchData(isKeysetMode ? 'next' : 'reset', false, nextPage)
   }
 
-  const jumpTo = () => {
-    const n = Number(jumpPage)
-    if (!Number.isFinite(n) || n < 1) { setJumpPage(String(page)); return }
+  const jumpToPage = useCallback((n: number) => {
     const targetPage = countSource === 'exact' ? Math.min(totalPages, n) : n
     if (targetPage === page) return
     setPage(targetPage)
     setCursor(null)
     fetchData('reset', false, targetPage)
-  }
+  }, [countSource, totalPages, page, fetchData])
 
   return (
     <div ref={rootRef} className="db-data">
@@ -1970,20 +1688,7 @@ export const TableData: React.FC<Props> = ({ tabId, connectionId, database, tabl
           <Button size="small" variant="text" icon={<CodeOutlined />} disabled={!lastSql} onClick={() => setSqlOpen(true)}>SQL</Button>
         </Tooltip>
         <div style={{ flex: 1 }} />
-        <div className={`db-search ${search ? 'active' : ''}`}>
-          <SearchOutlined />
-          <input
-            value={searchInput}
-            placeholder="搜索文本字段，回车确认"
-            spellCheck={false}
-            onChange={(e) => setSearchInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') setSearch(searchInput.trim())
-              if (e.key === 'Escape') clearSearch()
-            }}
-          />
-          {searchInput && <button type="button" title="清除" onClick={clearSearch}><CloseOutlined /></button>}
-        </div>
+        <TableSearchBox value={search} onSearch={setSearch} onClear={clearSearch} />
         <Tooltip title={detailOpen ? '隐藏行详情' : '显示行详情'} placement="bottom">
           <Button size="small" variant="text" icon={<ProfileOutlined />} className={detailOpen ? 'db-btn-active' : ''} onClick={() => setDetailOpen((v) => !v)}>详情</Button>
         </Tooltip>
@@ -2155,14 +1860,7 @@ export const TableData: React.FC<Props> = ({ tabId, connectionId, database, tabl
             <span className="db-footer-page">第 {page} 页</span>
           ) : (
             <span className="db-footer-page">
-              <input
-                className="db-page-input"
-                value={jumpPage}
-                title="输入页码后回车跳转"
-                onChange={(e) => setJumpPage(e.target.value.replace(/\D/g, ''))}
-                onKeyDown={(e) => { if (e.key === 'Enter') jumpTo() }}
-                onBlur={() => setJumpPage(String(page))}
-              />
+              <TablePageJumpInput page={page} onJump={jumpToPage} />
               {countSource === 'exact' && <span>/ {totalPages}</span>}
             </span>
           )}

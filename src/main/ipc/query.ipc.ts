@@ -1,4 +1,4 @@
-import { ipcMain, BrowserWindow } from 'electron'
+import { ipcMain } from 'electron'
 import { IPC } from '../../shared/types/ipc-channels'
 import * as queryExecutor from '../services/query-executor'
 import { cancelMultiStatementSql, executeMultiStatementSql, type ExecuteMultiOptions } from '../services/sql-script-executor'
@@ -19,12 +19,21 @@ export function registerQueryIPC() {
 
   ipcMain.handle(IPC.QUERY_EXECUTE_MULTI, async (_e, connectionId: string, sql: string, database?: string, options?: ExecuteMultiOptions) => {
     const sender = _e.sender
-    return executeMultiStatementSql(validateConnectionId(connectionId), validateSql(sql, true), validateDatabase(database), validateMultiOptions(options), (payload) => {
-      const window = BrowserWindow.fromWebContents(sender)
-      if (!window?.isDestroyed()) {
-        sender.send('import:progress', payload)
-      }
-    })
+    const validOptions = validateMultiOptions(options)
+    const shouldEmitImportProgress = validOptions?.scriptMode === 'import' || validOptions?.optimizeInserts === true
+    return executeMultiStatementSql(
+      validateConnectionId(connectionId),
+      validateSql(sql, true),
+      validateDatabase(database),
+      validOptions,
+      shouldEmitImportProgress
+        ? (payload) => {
+            if (!sender.isDestroyed()) {
+              sender.send(IPC.IMPORT_PROGRESS, { ...payload, taskId: validOptions?.executionId })
+            }
+          }
+        : undefined,
+    )
   })
 
   ipcMain.handle(IPC.QUERY_EXPLAIN, async (_e, connectionId: string, sql: string, database?: string, options?: { executionId?: string }) => {

@@ -5,9 +5,15 @@ import { createHash } from 'crypto'
 import type { ConnectionConfig } from '../../shared/types/connection'
 import * as logger from '../utils/logger'
 
-export async function createTunnel(config: ConnectionConfig): Promise<{ localPort: number; close: () => void }> {
+export async function createTunnel(
+  config: ConnectionConfig,
+  options?: { onUnexpectedClose?: () => void },
+): Promise<{ localPort: number; close: () => void }> {
   const sshClient = new Client()
   let localPort = 0
+  let closedIntentionally = false
+  let ready = false
+  const activeSockets = new Set<net.Socket>()
 
   const debugLines: string[] = []
   const pushDebug = (msg: string) => {
@@ -34,10 +40,14 @@ export async function createTunnel(config: ConnectionConfig): Promise<{ localPor
     throw new Error('SSH 用户名不能为空')
   }
 
+  const readyTimeout = Math.max(5000, Math.min(Math.trunc(Number(config.connectTimeout) || 15000), 120000))
   const authConfig: ConnectConfig & { debug?: (msg: string) => void } = {
     host: sshHost,
     port: sshPort,
     username: sshUser,
+    readyTimeout,
+    keepaliveInterval: 15000,
+    keepaliveCountMax: 3,
     debug: pushDebug,
   }
 
@@ -54,7 +64,7 @@ export async function createTunnel(config: ConnectionConfig): Promise<{ localPor
 
     try {
       // 支持：私钥内容 / 私钥文件路径
-      const keyContent = config.sshPrivateKey.includes('BEGIN')
+      const keyContent = config.sshPrivateKey.includes('-----BEGIN')
         ? config.sshPrivateKey
         : await readFile(config.sshPrivateKey, 'utf-8')
 
@@ -93,11 +103,19 @@ export async function createTunnel(config: ConnectionConfig): Promise<{ localPor
     authConfig.password = config.sshPassword
   }
 
-  ;(sshClient as any).on('close', (hadError: boolean) => {
-    logger.warn(`[ssh-tunnel] SSH connection closed (hadError=${hadError})`)
-  })
+  const closeAll = () => {
+    closedIntentionally = true
+    for (const sock of activeSockets) {
+      try { sock.destroy() } catch { /* ignore */ }
+    }
+    activeSockets.clear()
+    try { server.close() } catch { /* ignore */ }
+    try { sshClient.end() } catch { /* ignore */ }
+  }
 
   const server = net.createServer((sock) => {
+    activeSockets.add(sock)
+    sock.on('close', () => activeSockets.delete(sock))
     sock.on('error', (err) => logger.warn(`[ssh-tunnel] local socket error: ${err.message}`))
     sshClient.forwardOut('127.0.0.1', localPort, config.host, config.port, (err, stream) => {
       if (err) { sock.destroy(); return }
@@ -113,14 +131,38 @@ export async function createTunnel(config: ConnectionConfig): Promise<{ localPor
 
   try {
     await new Promise<void>((resolve, reject) => {
+      let settled = false
+      const settleResolve = () => {
+        if (settled) return
+        settled = true
+        ready = true
+        resolve()
+      }
+      const settleReject = (err: Error) => {
+        if (settled) return
+        settled = true
+        reject(err)
+      }
+
       sshClient.on('ready', () => {
-        server.once('error', reject)
+        server.once('error', settleReject)
         server.listen(0, '127.0.0.1', () => {
           localPort = (server.address() as net.AddressInfo).port
-          server.off('error', reject)
+          server.off('error', settleReject)
           server.on('error', (err) => logger.warn(`[ssh-tunnel] local server error: ${err.message}`))
-          resolve()
+          settleResolve()
         })
+      })
+      ;(sshClient as any).on('close', (hadError: boolean) => {
+        logger.warn(`[ssh-tunnel] SSH connection closed (hadError=${hadError})`)
+        if (!ready) {
+          settleReject(new Error('SSH 连接在握手完成前已关闭'))
+          return
+        }
+        if (!closedIntentionally) {
+          closeAll()
+          options?.onUnexpectedClose?.()
+        }
       })
       sshClient.on('error', (err: any) => {
         // 连接失败时，把 ssh2 debug 片段写入日志，方便定位 auth/算法协商问题
@@ -130,25 +172,21 @@ export async function createTunnel(config: ConnectionConfig): Promise<{ localPor
         if (String(err?.message || '') === 'All configured authentication methods failed') {
           const wrapped = new Error(`SSH 认证失败：${config.sshPrivateKey ? '私钥' : '密码'}或用户名不正确 (${err.message})`)
           ;(wrapped as Error & { cause?: unknown }).cause = err
-          reject(wrapped)
+          settleReject(wrapped)
           return
         }
 
-        reject(err)
+        settleReject(err)
       })
       sshClient.connect(authConfig)
     })
   } catch (e) {
-    try { server.close() } catch {}
-    try { sshClient.end() } catch {}
+    closeAll()
     throw e
   }
 
   return {
     localPort,
-    close: () => {
-      server.close()
-      sshClient.end()
-    },
+    close: closeAll,
   }
 }

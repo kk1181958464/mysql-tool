@@ -29,9 +29,15 @@ const VIEW_MODE_KEY = 'objects-view-mode'
 const getStoredViewMode = (): ViewMode => (localStorage.getItem(VIEW_MODE_KEY) as ViewMode) || 'table'
 const setStoredViewMode = (mode: ViewMode) => localStorage.setItem(VIEW_MODE_KEY, mode)
 
+const EMPTY_TABLE_LIST: TableInfo[] = []
+const OBJECTS_VIRTUAL_THRESHOLD = 100
+
 export const ObjectsBrowser: React.FC<Props> = ({ connectionId, database }) => {
-  const { tables, loadTables } = useDatabaseStore()
-  const { addDataTab, addDesignTab } = useTabStore()
+  const cacheKey = `${connectionId}:${database}`
+  const tableList = useDatabaseStore((s) => s.tables[cacheKey] ?? EMPTY_TABLE_LIST)
+  const loadTables = useDatabaseStore((s) => s.loadTables)
+  const addDataTab = useTabStore((s) => s.addDataTab)
+  const addDesignTab = useTabStore((s) => s.addDesignTab)
   const closeTableTabs = (names: string[]) => {
     const store = useTabStore.getState()
     const targets = new Set(names)
@@ -71,6 +77,7 @@ export const ObjectsBrowser: React.FC<Props> = ({ connectionId, database }) => {
   const pendingImport = useRef<string | null>(null)
   const exportCancelledRef = useRef(false)
   const exportSessionActiveRef = useRef(false)
+  const exportTaskIdRef = useRef<string | null>(null)
   const showError = (error: unknown, title = '操作失败') => setNoticeModal({ title, message: getErrorMessage(error, title), isError: true })
   const showInfo = (message: string) => setNoticeModal({ title: '提示', message })
 
@@ -91,12 +98,16 @@ export const ObjectsBrowser: React.FC<Props> = ({ connectionId, database }) => {
   // importing 变 true 后，下一个渲染周期浏览器已 paint 出遮罩，再执行导入
   useEffect(() => {
     if (!importing || !pendingImport.current) return
+    let active = true
     const content = pendingImport.current
     setImportProgress({ current: 0, total: 0, fail: 0, stage: 'parsing' })
-    const unsub = api.onImportProgress((data) => setImportProgress(data))
+    const unsub = api.onImportProgress((data) => {
+      if (active) setImportProgress(data)
+    })
     const run = async () => {
       try {
         const result = await api.query.executeMulti(connectionId, content, database, { optimizeInserts: true, scriptMode: 'import' })
+        if (!active) return
         if ((result.failCount ?? 0) > 0) {
           const failedItems = result.statementResults?.filter((item) => !item.success) ?? []
           const detail = failedItems
@@ -109,15 +120,20 @@ export const ObjectsBrowser: React.FC<Props> = ({ connectionId, database }) => {
         }
         handleRefresh()
       } catch (e: any) {
-        setImportMsg(`导入失败：${getErrorMessage(e, '导入失败')}`)
+        if (active) setImportMsg(`导入失败：${getErrorMessage(e, '导入失败')}`)
       } finally {
         pendingImport.current = null
-        setImporting(false)
+        if (active) setImporting(false)
         unsub()
       }
     }
-    setTimeout(run, 50)
-  }, [importing])
+    const timer = window.setTimeout(run, 50)
+    return () => {
+      active = false
+      window.clearTimeout(timer)
+      unsub()
+    }
+  }, [importing, connectionId, database])
 
   const handleImportSql = async () => {
     const filePath = await api.dialog.openFile({ filters: [{ name: 'SQL Files', extensions: ['sql'] }] })
@@ -144,12 +160,10 @@ export const ObjectsBrowser: React.FC<Props> = ({ connectionId, database }) => {
     await executeSqlContent(content)
   }
 
-  const cacheKey = `${connectionId}:${database}`
-  const tableList = tables[cacheKey] || []
-
   useEffect(() => {
     const off = api.onExportProgress((data) => {
       if (!exportSessionActiveRef.current) return
+      if (exportTaskIdRef.current && data.taskId && data.taskId !== exportTaskIdRef.current) return
       setExportProgress((prev) => {
         if (!prev) return data
         if (prev.cancelled || prev.finished) return prev
@@ -158,6 +172,14 @@ export const ObjectsBrowser: React.FC<Props> = ({ connectionId, database }) => {
     })
     return off
   }, [])
+
+  useEffect(() => {
+    if (!connectionId || !database) return
+    const cached = tableStatusCache[cacheKey]
+    setTableStatus(Array.isArray(cached) ? cached : [])
+    setSelectedTables(new Set())
+    void loadTableStatus(false)
+  }, [connectionId, database])
 
   const loadTableStatus = async (forceLoading = false) => {
     if (!connectionId || !database) return
@@ -299,13 +321,15 @@ export const ObjectsBrowser: React.FC<Props> = ({ connectionId, database }) => {
     return () => window.removeEventListener('app:close-context-menus', close)
   }, [])
 
-  // 点击非数据行区域清空选中
+  // 点击非数据行区域清空选中（仅在对象页可见且有选中项时触发）
   useEffect(() => {
     const handler = (e: MouseEvent) => {
+      const root = rootRef.current
+      if (!root || root.offsetParent === null) return
       const t = e.target
       if (!(t instanceof Element)) return
-      if (t.closest('tbody tr, .obj-card, button, input, .context-menu, .ant-modal, [class*="modal"]')) return
-      setSelectedTables(new Set())
+      if (t.closest('tbody tr, .obj-card, button, input, .context-menu, [class*="modal"]')) return
+      setSelectedTables((prev) => (prev.size === 0 ? prev : new Set()))
     }
     document.addEventListener('mousedown', handler)
     return () => document.removeEventListener('mousedown', handler)
@@ -478,14 +502,18 @@ export const ObjectsBrowser: React.FC<Props> = ({ connectionId, database }) => {
           const matched = (await api.meta.tables(connectionId, database)).find((item) => item.name === singleTable)
           totalRows = matched && matched.type !== 'VIEW' ? Number(matched.rows ?? 0) : undefined
         }
+        const taskId = `objects_export_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+        exportTaskIdRef.current = taskId
         setExportProgress({ current: firstTable, done: 0, total: validExportTableNames.length || 1, rows: 0, totalRows })
         await api.importExport.exportData(connectionId, database, '', filePath, 'sql', {
+          taskId,
           tables: validExportTableNames,
           includeData: true,
           createTable: true,
           dropTable: true,
           insertStyle: 'single',
         })
+        exportTaskIdRef.current = null
         if (exportCancelledRef.current) {
           setExportProgress(prev => prev ? { ...prev, cancelled: true } : null)
         } else {
@@ -496,11 +524,16 @@ export const ObjectsBrowser: React.FC<Props> = ({ connectionId, database }) => {
         setExportSql(null)
       }
     } catch (e: any) {
+      exportTaskIdRef.current = null
       exportSessionActiveRef.current = false
-      showError(e, '导出失败')
-      setExportProgress(null)
-      setExporting(false)
-      setExportModalOpen(false)
+      if (exportCancelledRef.current) {
+        setExportProgress(prev => prev ? { ...prev, cancelled: true } : null)
+      } else {
+        showError(e, '导出失败')
+        setExportProgress(null)
+        setExporting(false)
+        setExportModalOpen(false)
+      }
     }
   }
 
@@ -511,11 +544,22 @@ export const ObjectsBrowser: React.FC<Props> = ({ connectionId, database }) => {
     showInfo('已复制到剪贴板')
   }
 
-  // 合并表信息
-  const mergedTables = tableList.map(t => {
-    const status = tableStatus.find(s => s.name === t.name)
-    return { ...t, ...status }
-  }).filter(t => !filter || t.name.toLowerCase().includes(filter.toLowerCase()) || (t.comment || '').toLowerCase().includes(filter.toLowerCase()))
+  // 合并表信息（O(N) Map 合并 + useMemo 缓存）
+  const mergedTables = useMemo(() => {
+    const statusMap = new Map<string, TableInfo>()
+    for (const s of tableStatus) {
+      statusMap.set(s.name, s)
+    }
+    const keyword = filter.trim().toLowerCase()
+    const merged: TableInfo[] = []
+    for (const t of tableList) {
+      const item = statusMap.has(t.name) ? { ...t, ...statusMap.get(t.name) } : t
+      if (!keyword || item.name.toLowerCase().includes(keyword) || (item.comment || '').toLowerCase().includes(keyword)) {
+        merged.push(item)
+      }
+    }
+    return merged
+  }, [tableList, tableStatus, filter])
 
   const validSelectedTableNames = useMemo(() => {
     const mergedTableNameSet = new Set(mergedTables.map(t => t.name))
@@ -737,6 +781,12 @@ export const ObjectsBrowser: React.FC<Props> = ({ connectionId, database }) => {
             rowKey="name"
             resizable
             scroll={{ x: 'max-content', y: '100%' }}
+            virtual={{
+              enabled: mergedTables.length >= OBJECTS_VIRTUAL_THRESHOLD,
+              rowHeight: 34,
+              overscan: 8,
+              threshold: OBJECTS_VIRTUAL_THRESHOLD,
+            }}
             onRow={(record) => ({
               onClick: (e) => handleRowClick(record.name, e),
               onDoubleClick: () => { window.getSelection()?.removeAllRanges(); handleOpen(record.name) },
@@ -954,7 +1004,16 @@ export const ObjectsBrowser: React.FC<Props> = ({ connectionId, database }) => {
           ) : exportProgress?.cancelled ? (
             <Button variant="default" onClick={() => { exportSessionActiveRef.current = false; setExportModalOpen(false); setExportProgress(null); setExporting(false); setExportSql(null) }}>关闭</Button>
           ) : (
-            <Button variant="danger" onClick={() => { exportCancelledRef.current = true; exportSessionActiveRef.current = false; setExportProgress(prev => prev ? { ...prev, cancelled: true } : prev); setExporting(false); setExportSql(null) }}>取消</Button>
+            <Button variant="danger" onClick={() => {
+              exportCancelledRef.current = true
+              exportSessionActiveRef.current = false
+              const taskId = exportTaskIdRef.current
+              exportTaskIdRef.current = null
+              if (taskId) void api.importExport.cancel(taskId).catch(() => {})
+              setExportProgress(prev => prev ? { ...prev, cancelled: true } : prev)
+              setExporting(false)
+              setExportSql(null)
+            }}>取消</Button>
           )
         }
       >
@@ -995,10 +1054,10 @@ export const ObjectsBrowser: React.FC<Props> = ({ connectionId, database }) => {
         )}
       </Modal>
 
-      {/* 导入进度遮罩 — portal 到 body */}
-      {createPortal(
+      {/* 导入进度遮罩 — 仅导入中才 portal 到 body */}
+      {importing && createPortal(
         <div style={{
-          display: importing ? 'flex' : 'none',
+          display: 'flex',
           position: 'fixed', inset: 0, zIndex: 99999,
           background: 'var(--scrim)',
           alignItems: 'center', justifyContent: 'center',

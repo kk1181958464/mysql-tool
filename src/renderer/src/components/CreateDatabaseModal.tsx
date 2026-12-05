@@ -55,7 +55,7 @@ export function CreateDatabaseModal({ open, connectionId, onClose }: Props) {
   const [collation, setCollation] = useState('utf8mb4_general_ci')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const { loadDatabases } = useDatabaseStore()
+  const loadDatabases = useDatabaseStore((s) => s.loadDatabases)
 
   useEffect(() => {
     if (open) {

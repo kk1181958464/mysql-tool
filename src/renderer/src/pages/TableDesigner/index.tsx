@@ -1,4 +1,6 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react'
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import '../ConnectionManager/ConnectionManager.css'
+import './TableDesigner.css'
 import { Tabs, Button, Tooltip, toast } from '../../components/ui'
 import { SaveOutlined, DiffOutlined, TableOutlined, CodeOutlined, CopyOutlined, DatabaseOutlined } from '@ant-design/icons'
 import { ColumnEditor } from './ColumnEditor'
@@ -58,7 +60,8 @@ const TableDesigner: React.FC<Props> = ({ tabId }) => {
   const setDesignDirty = useTabStore((s) => s.setDesignDirty)
   const renameTable = useTabStore((s) => s.renameTable)
   const setDesignTable = useTabStore((s) => s.setDesignTable)
-  const { loadTables, loadColumns } = useDatabaseStore()
+  const loadTables = useDatabaseStore((s) => s.loadTables)
+  const loadColumns = useDatabaseStore((s) => s.loadColumns)
   const tab = tabFromStore as DesignTab | undefined
 
   const connectionId = tab?.connectionId
@@ -76,8 +79,11 @@ const TableDesigner: React.FC<Props> = ({ tabId }) => {
   const [isSaving, setIsSaving] = useState(false)
   const [activePanel, setActivePanel] = useState('columns')
 
+  const loadRequestIdRef = useRef(0)
+
   const loadExisting = useCallback(async () => {
     if (!connectionId || !database || !tableName) return
+    const reqId = ++loadRequestIdRef.current
     setLoading(true)
     setLoadError(null)
     try {
@@ -87,6 +93,7 @@ const TableDesigner: React.FC<Props> = ({ tabId }) => {
         api.meta.foreignKeys(connectionId, database, tableName),
         api.meta.tableStatus(connectionId, database),
       ])
+      if (loadRequestIdRef.current !== reqId) return
       const status = statusList.find((item) => item.name === tableName)
 
       const columns: ColumnDesign[] = cols.map((c) => {
@@ -123,9 +130,9 @@ const TableDesigner: React.FC<Props> = ({ tabId }) => {
       setDesign(d)
       setOriginal(JSON.parse(JSON.stringify(d)))
     } catch (e) {
-      setLoadError(e)
+      if (loadRequestIdRef.current === reqId) setLoadError(e)
     } finally {
-      setLoading(false)
+      if (loadRequestIdRef.current === reqId) setLoading(false)
     }
   }, [connectionId, database, tableName])
 

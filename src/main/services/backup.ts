@@ -66,11 +66,7 @@ function normalizeBackupFilePath(filePath: string | undefined, databaseName: str
     return buildDefaultBackupFilePath(databaseName, backupType, compress)
   }
 
-  const trimmed = filePath.trim()
-  if (compress && !trimmed.toLowerCase().endsWith('.gz')) {
-    return `${trimmed}.gz`
-  }
-  return trimmed
+  return filePath.trim()
 }
 
 function toBackupConfig(request: BackupCreateRequest, databaseName: string): BackupConfig {
@@ -304,8 +300,17 @@ export async function createBackup(configOrRequest: BackupConfig | BackupCreateR
     await fs.promises.mkdir(path.dirname(config.filePath), { recursive: true })
 
     if (config.compress) {
-      const out = fs.createWriteStream(config.filePath)
+      const tmpPath = `${config.filePath}.${process.pid}.${Date.now()}.tmp`
+      const out = fs.createWriteStream(tmpPath)
       const gzip = zlib.createGzip()
+      let streamError: Error | null = null
+      const onStreamError = (err: Error) => {
+        if (!streamError) streamError = err
+        gzip.destroy(err)
+        out.destroy(err)
+      }
+      gzip.on('error', onStreamError)
+      out.on('error', onStreamError)
       gzip.pipe(out)
       let success = false
       try {
@@ -319,15 +324,20 @@ export async function createBackup(configOrRequest: BackupConfig | BackupCreateR
             createTable: config.backupType !== 'data',
             includeData: config.backupType !== 'structure',
             insertStyle: 'single',
+            consistentSnapshot: config.backupType !== 'structure',
           },
         )
+        if (streamError) throw streamError
         gzip.end()
         await finished(out)
+        if (streamError) throw streamError
+        await fs.promises.rename(tmpPath, config.filePath)
         success = true
       } finally {
         if (!success) {
           gzip.destroy()
           out.destroy()
+          await fs.promises.unlink(tmpPath).catch(() => {})
         }
       }
     } else {
@@ -341,6 +351,7 @@ export async function createBackup(configOrRequest: BackupConfig | BackupCreateR
           createTable: config.backupType !== 'data',
           includeData: config.backupType !== 'structure',
           insertStyle: 'single',
+          consistentSnapshot: config.backupType !== 'structure',
         },
       )
     }
@@ -359,7 +370,28 @@ export async function createBackup(configOrRequest: BackupConfig | BackupCreateR
   }
 }
 
+async function verifyBackupFileBeforeRestore(filePath: string): Promise<void> {
+  const handle = await fs.promises.open(filePath, 'r')
+  try {
+    const stat = await handle.stat()
+    if (!stat.isFile()) throw new Error('恢复路径不是有效文件')
+    if (stat.size === 0) throw new Error('备份文件为空，无法恢复')
+    if (filePath.toLowerCase().endsWith('.gz')) {
+      const header = Buffer.alloc(2)
+      const { bytesRead } = await handle.read(header, 0, 2, 0)
+      if (bytesRead < 2 || header[0] !== 0x1f || header[1] !== 0x8b) {
+        throw new Error('备份文件不是有效的 GZip 压缩文件，已中止恢复')
+      }
+    }
+  } finally {
+    await handle.close()
+  }
+}
+
 export async function restoreBackup(connId: string, filePath: string, options?: BackupRestoreOptions): Promise<void> {
+  // 在清空或修改目标数据库前，先校验备份文件可读且格式合法
+  await verifyBackupFileBeforeRestore(filePath)
+
   const targetDb = options?.createNew ? options.newDbName?.trim() : options?.targetDb?.trim()
   await ensureConnectionReady(connId)
   const conn = await connectionManager.getConnection(connId)
@@ -379,16 +411,30 @@ export async function restoreBackup(connId: string, filePath: string, options?: 
   }
 
   const source = fs.createReadStream(filePath)
-  const input = filePath.toLowerCase().endsWith('.gz')
-    ? pipeline(source, zlib.createGunzip(), () => {})
+  let pipelineError: Error | null = null
+  const isGzip = filePath.toLowerCase().endsWith('.gz')
+  const gunzip = isGzip ? zlib.createGunzip() : null
+  const input = gunzip
+    ? pipeline(source, gunzip, (err) => {
+        if (err) pipelineError = err
+      })
     : source
+  if (!gunzip) {
+    source.on('error', (err) => {
+      pipelineError = err
+    })
+  }
   try {
     const result = await executeSqlFile(connId, input, targetDb || undefined, { optimizeInserts: true })
+    if (pipelineError) {
+      throw new Error(`读取或解压备份文件失败：${pipelineError.message}`)
+    }
     if (result.errors > 0) {
       throw new Error(`恢复未完全成功：${result.errors} 条语句执行失败。首个错误：${result.firstError || '未知错误'}`)
     }
   } finally {
     source.destroy()
+    gunzip?.destroy()
   }
 }
 
@@ -517,7 +563,7 @@ async function tickSchedules(): Promise<void> {
 }
 
 function getAllSchedules(): BackupSchedule[] {
-  return localStore.connections.getAll().flatMap((connection) => localStore.backupSchedules.getByConnection(connection.id))
+  return localStore.backupSchedules.getAllActive()
 }
 
 function clearScheduleRunner(): void {
@@ -533,6 +579,11 @@ function restartScheduleRunner(): void {
 
 export function startScheduleRunner(): void {
   if (scheduleTimer) return
+  try {
+    localStore.backupRecords.markStaleRunningFailed()
+  } catch (error) {
+    logger.warn('[backup] failed to mark stale running records', error)
+  }
   scheduleTimer = setInterval(() => {
     void tickSchedules()
   }, SCHEDULE_POLL_INTERVAL_MS)

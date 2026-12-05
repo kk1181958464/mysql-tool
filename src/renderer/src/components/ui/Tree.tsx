@@ -1,4 +1,4 @@
-import { useState, useEffect, memo, useCallback } from 'react'
+import { useState, useEffect, memo, useCallback, useMemo, useRef } from 'react'
 import './ui.css'
 
 interface TreeNode {
@@ -36,8 +36,9 @@ interface TreeNodeItemProps {
   onSelect: (node: TreeNode) => void
   onDoubleClick?: (node: TreeNode) => void
   onContextMenu?: (e: React.MouseEvent, node: TreeNode) => void
-  expandedKeys: string[]
-  selectedKeys: string[]
+  // 仅父节点透传集合，叶子节点传 undefined 以保持 React.memo 命中
+  expandedSet?: Set<string>
+  selectedSet?: Set<string>
 }
 
 const TreeNodeItem = memo(function TreeNodeItem({
@@ -50,10 +51,10 @@ const TreeNodeItem = memo(function TreeNodeItem({
   onSelect,
   onDoubleClick,
   onContextMenu,
-  expandedKeys,
-  selectedKeys,
+  expandedSet,
+  selectedSet,
 }: TreeNodeItemProps) {
-  const hasChildren = node.children && node.children.length > 0
+  const hasChildren = Boolean(node.children && node.children.length > 0)
   const [childrenMounted, setChildrenMounted] = useState(isExpanded)
   const [closing, setClosing] = useState(false)
 
@@ -119,22 +120,25 @@ const TreeNodeItem = memo(function TreeNodeItem({
       {hasChildren && (isExpanded || childrenMounted) && (
         <div className={`ui-tree-children ${closing && !isExpanded ? 'closing' : ''}`}>
           <div className="ui-tree-children-inner">
-          {node.children!.map((child, childIndex) => (
-            <TreeNodeItem
-              key={child.key}
-              node={child}
-              level={level + 1}
-              index={childIndex}
-              isExpanded={expandedKeys.includes(child.key)}
-              isSelected={selectedKeys.includes(child.key)}
-              onToggle={onToggle}
-              onSelect={onSelect}
-              onDoubleClick={onDoubleClick}
-              onContextMenu={onContextMenu}
-              expandedKeys={expandedKeys}
-              selectedKeys={selectedKeys}
-            />
-          ))}
+          {node.children!.map((child, childIndex) => {
+            const childHasChildren = Boolean(child.children && child.children.length > 0)
+            return (
+              <TreeNodeItem
+                key={child.key}
+                node={child}
+                level={level + 1}
+                index={childIndex}
+                isExpanded={expandedSet?.has(child.key) ?? false}
+                isSelected={selectedSet?.has(child.key) ?? false}
+                onToggle={onToggle}
+                onSelect={onSelect}
+                onDoubleClick={onDoubleClick}
+                onContextMenu={onContextMenu}
+                expandedSet={childHasChildren ? expandedSet : undefined}
+                selectedSet={childHasChildren ? selectedSet : undefined}
+              />
+            )
+          })}
           </div>
         </div>
       )}
@@ -157,35 +161,61 @@ export function Tree({
   const [innerExpandedKeys, setInnerExpandedKeys] = useState<string[]>(defaultExpandedKeys)
   const expandedKeys = controlledExpandedKeys ?? innerExpandedKeys
 
+  const expandedSet = useMemo(() => new Set(expandedKeys), [expandedKeys])
+  const selectedSet = useMemo(() => new Set(selectedKeys), [selectedKeys])
+
+  const expandedKeysRef = useRef(expandedKeys)
+  expandedKeysRef.current = expandedKeys
+  const onExpandRef = useRef(onExpand)
+  onExpandRef.current = onExpand
+  const onSelectRef = useRef(onSelect)
+  onSelectRef.current = onSelect
+  const onDoubleClickRef = useRef(onDoubleClick)
+  onDoubleClickRef.current = onDoubleClick
+  const onContextMenuRef = useRef(onContextMenu)
+  onContextMenuRef.current = onContextMenu
+
   const toggleExpand = useCallback((key: string) => {
-    const newKeys = expandedKeys.includes(key)
-      ? expandedKeys.filter((k) => k !== key)
-      : [...expandedKeys, key]
+    const current = expandedKeysRef.current
+    const newKeys = current.includes(key)
+      ? current.filter((k) => k !== key)
+      : [...current, key]
     setInnerExpandedKeys(newKeys)
-    onExpand?.(newKeys)
-  }, [expandedKeys, onExpand])
+    onExpandRef.current?.(newKeys)
+  }, [])
 
   const handleSelect = useCallback((node: TreeNode) => {
-    onSelect?.([node.key], { node })
-  }, [onSelect])
+    onSelectRef.current?.([node.key], { node })
+  }, [])
+
+  const handleDoubleClick = useCallback((node: TreeNode) => {
+    onDoubleClickRef.current?.(node)
+  }, [])
+
+  const handleContextMenu = useCallback((e: React.MouseEvent, node: TreeNode) => {
+    onContextMenuRef.current?.(e, node)
+  }, [])
 
   return (
     <div className={`ui-tree ${className}`} style={style}>
-      {treeData.map((node) => (
-        <TreeNodeItem
-          key={node.key}
-          node={node}
-          level={0}
-          isExpanded={expandedKeys.includes(node.key)}
-          isSelected={selectedKeys.includes(node.key)}
-          onToggle={toggleExpand}
-          onSelect={handleSelect}
-          onDoubleClick={onDoubleClick}
-          onContextMenu={onContextMenu}
-          expandedKeys={expandedKeys}
-          selectedKeys={selectedKeys}
-        />
-      ))}
+      {treeData.map((node) => {
+        const hasChildren = Boolean(node.children && node.children.length > 0)
+        return (
+          <TreeNodeItem
+            key={node.key}
+            node={node}
+            level={0}
+            isExpanded={expandedSet.has(node.key)}
+            isSelected={selectedSet.has(node.key)}
+            onToggle={toggleExpand}
+            onSelect={handleSelect}
+            onDoubleClick={onDoubleClick ? handleDoubleClick : undefined}
+            onContextMenu={onContextMenu ? handleContextMenu : undefined}
+            expandedSet={hasChildren ? expandedSet : undefined}
+            selectedSet={hasChildren ? selectedSet : undefined}
+          />
+        )
+      })}
     </div>
   )
 }

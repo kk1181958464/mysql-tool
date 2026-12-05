@@ -23,16 +23,18 @@ import { useConnectionStore } from '../../stores/connection.store'
 import { useDatabaseStore } from '../../stores/database.store'
 import ConnectionTree from '../ConnectionTree'
 import { ConnAvatar, type ConnState } from '../ConnAvatar'
-import ConnectionManager from '../../pages/ConnectionManager'
 import { CreateDatabaseModal } from '../CreateDatabaseModal'
+import { lazyPage } from '../../utils/lazy-page'
 import type { ConnectionConfig } from '../../../../shared/types/connection'
+
+const ConnectionManager = lazyPage(() => import('../../pages/ConnectionManager'))
 
 function formatConnHost(conn: ConnectionConfig): string {
   return `${conn.user ? conn.user + '@' : ''}${conn.host}${conn.port && conn.port !== 3306 ? ':' + conn.port : ''}`
 }
 
 export default function Sidebar() {
-  const { toggleSidebar } = useAppStore()
+  const toggleSidebar = useAppStore((s) => s.toggleSidebar)
   const { connections, activeConnection, connect, disconnect, setActiveConnection, connectionStatuses, deleteConnection, loadConnections } = useConnection()
   const [showConnManager, setShowConnManager] = useState(false)
   const [editingConn, setEditingConn] = useState<ConnectionConfig | null>(null)
@@ -423,11 +425,14 @@ export default function Sidebar() {
         <ConnectionTree filterText={debouncedSearch} />
       </div>
 
-      <ConnectionManager
-        open={showConnManager}
-        onClose={() => { setShowConnManager(false); setEditingConn(null) }}
-        initialEditing={editingConn}
-      />
+      {showConnManager && (
+        <ConnectionManager
+          open={showConnManager}
+          onClose={() => { setShowConnManager(false); setEditingConn(null) }}
+          initialEditing={editingConn}
+          fallback={null}
+        />
+      )}
 
       <CreateDatabaseModal
         open={showCreateDb}

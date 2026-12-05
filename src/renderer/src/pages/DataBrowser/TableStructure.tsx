@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import '../TableDesigner/TableDesigner.css'
 import { Tabs, Table, Button, toast } from '../../components/ui'
 import { CopyOutlined, ArrowRightOutlined, NodeIndexOutlined, LinkOutlined } from '@ant-design/icons'
 import { useDatabaseStore } from '../../stores/database.store'
@@ -15,17 +16,18 @@ interface Props {
 
 const count = (n: number) => <span className="td-tab-count">{n}</span>
 
+const EMPTY_COLUMNS: ColumnDetail[] = []
+
 export const TableStructure: React.FC<Props> = ({ connectionId, database, table }) => {
-  const { loadColumns, columns: columnCache } = useDatabaseStore()
+  const cacheKey = `${connectionId}:${database}:${table}`
+  const loadColumns = useDatabaseStore((s) => s.loadColumns)
+  const cols = useDatabaseStore((s) => s.columns[cacheKey] ?? EMPTY_COLUMNS)
   const [indexes, setIndexes] = useState<IndexInfo[]>([])
   const [foreignKeys, setForeignKeys] = useState<ForeignKeyInfo[]>([])
   const [ddl, setDdl] = useState('')
   const [activeKey, setActiveKey] = useState('columns')
   const [loadError, setLoadError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
-
-  const cacheKey = `${connectionId}:${database}:${table}`
-  const cols: ColumnDetail[] = columnCache[cacheKey] || []
 
   useEffect(() => {
     if (!connectionId || !database || !table) return

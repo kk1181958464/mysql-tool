@@ -12,9 +12,19 @@ type MysqlField = { name: string; type?: number; flags?: number }
 type DbRow = Record<string, any>
 
 const runningQueries = new Map<string, mysql.PoolConnection>()
+const destroyedConnections = new WeakSet<mysql.PoolConnection>()
 
 function getRunningQueryKey(connectionId: string, executionId?: string): string {
   return executionId ? `${connectionId}:${executionId}` : connectionId
+}
+
+function releaseIfAlive(conn: mysql.PoolConnection): void {
+  if (destroyedConnections.has(conn)) return
+  try {
+    conn.release()
+  } catch {
+    // ignore release errors if connection already closed
+  }
 }
 
 function mapFields(fields: MysqlField[]): QueryResult['columns'] {
@@ -163,8 +173,10 @@ export async function execute(connectionId: string, sql: string, database?: stri
     errorMessage = err.message
     throw err
   } finally {
-    runningQueries.delete(runningKey)
-    conn.release()
+    if (runningQueries.get(runningKey) === conn) {
+      runningQueries.delete(runningKey)
+    }
+    releaseIfAlive(conn)
     const elapsed = Date.now() - start
     try {
       localStore.queryHistory.save({
@@ -211,12 +223,15 @@ export async function explain(connectionId: string, sql: string, database?: stri
       extra: r.Extra,
     }))
   } finally {
-    runningQueries.delete(runningKey)
-    conn.release()
+    if (runningQueries.get(runningKey) === conn) {
+      runningQueries.delete(runningKey)
+    }
+    releaseIfAlive(conn)
   }
 }
 
-function killAndDestroy(connectionId: string, conn: mysql.PoolConnection): void {
+async function killAndDestroy(connectionId: string, conn: mysql.PoolConnection): Promise<void> {
+  destroyedConnections.add(conn)
   const threadId = (conn as unknown as { threadId?: number }).threadId
   const destroy = () => {
     try { conn.destroy() } catch { /* ignore destroy errors */ }
@@ -225,30 +240,35 @@ function killAndDestroy(connectionId: string, conn: mysql.PoolConnection): void 
     destroy()
     return
   }
-  let pool: mysql.Pool | null = null
-  try { pool = connectionManager.getPool(connectionId) } catch { pool = null }
-  if (!pool) {
+  try {
+    await connectionManager.killThread(connectionId, threadId)
+  } finally {
     destroy()
-    return
   }
-  pool.query(`KILL QUERY ${Number(threadId)}`).catch(() => {}).finally(destroy)
 }
 
 export async function cancel(connectionId: string, executionId?: string): Promise<void> {
   const runningKey = getRunningQueryKey(connectionId, executionId)
   const conn = runningQueries.get(runningKey)
+  const tasks: Promise<void>[] = []
   if (conn) {
-    killAndDestroy(connectionId, conn)
     runningQueries.delete(runningKey)
+    tasks.push(killAndDestroy(connectionId, conn))
     logger.info(`Query cancelled for ${runningKey}`)
-    if (executionId) return
+    if (executionId) {
+      await Promise.allSettled(tasks)
+      return
+    }
   }
 
   if (executionId) return
 
   for (const [key, runningConn] of runningQueries.entries()) {
     if (key !== connectionId && !key.startsWith(`${connectionId}:`)) continue
-    killAndDestroy(connectionId, runningConn)
     runningQueries.delete(key)
+    tasks.push(killAndDestroy(connectionId, runningConn))
+  }
+  if (tasks.length) {
+    await Promise.allSettled(tasks)
   }
 }

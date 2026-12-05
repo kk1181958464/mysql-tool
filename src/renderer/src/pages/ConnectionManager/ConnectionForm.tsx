@@ -10,7 +10,7 @@ import { SSLConfig } from './SSLConfig'
 import { SSHConfig } from './SSHConfig'
 import { PoolConfig } from './PoolConfig'
 import type { ConnectionConfig, ConnectionSavePayload } from '../../../../shared/types/connection'
-import { v4 as uuid } from 'uuid'
+const uuid = () => crypto.randomUUID()
 import { SecretInput } from './SecretInput'
 import { FormField, FormSection } from './FormField'
 
@@ -100,7 +100,10 @@ export const ConnectionForm: React.FC<Props> = ({ editing, onSaved, onClose, onP
   const [validationError, setValidationError] = useState('')
   const [success, setSuccess] = useState('')
   const [activeTab, setActiveTab] = useState('general')
-  const { saveConnection, testConnection, connect, connectionStatuses } = useConnectionStore()
+  const saveConnection = useConnectionStore((s) => s.saveConnection)
+  const testConnection = useConnectionStore((s) => s.testConnection)
+  const connect = useConnectionStore((s) => s.connect)
+  const connectionStatuses = useConnectionStore((s) => s.connectionStatuses)
   const connectionIdRef = useRef(editing?.id || uuid())
   const iconFileRef = useRef<HTMLInputElement>(null)
 

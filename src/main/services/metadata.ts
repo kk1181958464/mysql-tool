@@ -15,7 +15,7 @@ async function runQuery(conn: mysql.PoolConnection, sql: string, params?: unknow
 }
 
 async function query(connId: string, sql: string, params?: unknown[], db?: string): Promise<DbRow[]> {
-  let conn = await connectionManager.ensureConnection(connId)
+  let conn: mysql.PoolConnection | null = await connectionManager.ensureConnection(connId)
   try {
     return await runQuery(conn, sql, params, db)
   } catch (err: unknown) {
@@ -24,10 +24,13 @@ async function query(connId: string, sql: string, params?: unknown[], db?: strin
     }
 
     try { conn.destroy() } catch { /* 连接已断开，忽略 */ }
+    conn = null
     conn = await connectionManager.ensureConnection(connId)
     return await runQuery(conn, sql, params, db)
   } finally {
-    conn.release()
+    if (conn) {
+      try { conn.release() } catch { /* ignore */ }
+    }
   }
 }
 
@@ -88,10 +91,11 @@ export async function getIndexes(connId: string, db: string, table: string): Pro
 }
 
 export async function getForeignKeys(connId: string, db: string, table: string): Promise<ForeignKeyInfo[]> {
-  const rows = await query(connId, `SELECT CONSTRAINT_NAME as name, COLUMN_NAME as col, REFERENCED_TABLE_NAME as refTable, REFERENCED_COLUMN_NAME as refCol FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA=? AND TABLE_NAME=? AND REFERENCED_TABLE_NAME IS NOT NULL ORDER BY CONSTRAINT_NAME, ORDINAL_POSITION`, [db, table])
+  const [rows, refRules] = await Promise.all([
+    query(connId, `SELECT CONSTRAINT_NAME as name, COLUMN_NAME as col, REFERENCED_TABLE_NAME as refTable, REFERENCED_COLUMN_NAME as refCol FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA=? AND TABLE_NAME=? AND REFERENCED_TABLE_NAME IS NOT NULL ORDER BY CONSTRAINT_NAME, ORDINAL_POSITION`, [db, table]),
+    query(connId, `SELECT CONSTRAINT_NAME, UPDATE_RULE, DELETE_RULE FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=? AND TABLE_NAME=?`, [db, table]),
+  ])
   if (!rows.length) return []
-  // 批量查询所有约束的 UPDATE_RULE / DELETE_RULE，消除 N+1
-  const refRules = await query(connId, `SELECT CONSTRAINT_NAME, UPDATE_RULE, DELETE_RULE FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=? AND TABLE_NAME=?`, [db, table])
   const ruleMap = new Map<string, { update: string; delete: string }>()
   for (const r of refRules) {
     ruleMap.set(String(r.CONSTRAINT_NAME), { update: String(r.UPDATE_RULE || 'RESTRICT'), delete: String(r.DELETE_RULE || 'RESTRICT') })
@@ -135,14 +139,45 @@ export async function getViews(connId: string, db: string): Promise<ViewInfo[]> 
   return rows.map(r => ({ name: r.name, definition: r.definition || '', definer: r.definer, security: r.security }))
 }
 
+async function getRoutines(connId: string, db: string, routineType: 'PROCEDURE' | 'FUNCTION'): Promise<ProcedureInfo[]> {
+  const [rows, paramRows] = await Promise.all([
+    query(
+      connId,
+      `SELECT ROUTINE_NAME as name, ROUTINE_TYPE as type, DEFINER as definer, DTD_IDENTIFIER as returnType, ROUTINE_DEFINITION as body, CREATED as created, LAST_ALTERED as modified, ROUTINE_COMMENT as comment FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA=? AND ROUTINE_TYPE=? ORDER BY ROUTINE_NAME`,
+      [db, routineType]
+    ),
+    query(
+      connId,
+      `SELECT SPECIFIC_NAME as routineName, PARAMETER_MODE as mode, PARAMETER_NAME as paramName, DTD_IDENTIFIER as dataType FROM information_schema.PARAMETERS WHERE SPECIFIC_SCHEMA=? AND ROUTINE_TYPE=? AND ORDINAL_POSITION > 0 ORDER BY SPECIFIC_NAME, ORDINAL_POSITION`,
+      [db, routineType]
+    ).catch(() => [] as DbRow[]),
+  ])
+  const paramMap = new Map<string, string[]>()
+  for (const p of paramRows) {
+    const key = String(p.routineName || '')
+    const parts = [p.mode, p.paramName, p.dataType].filter(Boolean).map(String)
+    if (!paramMap.has(key)) paramMap.set(key, [])
+    paramMap.get(key)!.push(parts.join(' '))
+  }
+  return rows.map(r => ({
+    name: r.name,
+    type: routineType,
+    definer: r.definer,
+    paramList: (paramMap.get(String(r.name)) || []).join(', '),
+    returnType: routineType === 'FUNCTION' ? (r.returnType || '') : '',
+    body: r.body || '',
+    created: r.created || '',
+    modified: r.modified || '',
+    comment: r.comment || '',
+  }))
+}
+
 export async function getProcedures(connId: string, db: string): Promise<ProcedureInfo[]> {
-  const rows = await query(connId, `SELECT ROUTINE_NAME as name, ROUTINE_TYPE as type, DEFINER as definer, PARAM_LIST as paramList, RETURNS as returnType, ROUTINE_BODY as body, CREATED as created, LAST_ALTERED as modified, ROUTINE_COMMENT as comment FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA=? AND ROUTINE_TYPE='PROCEDURE'`, [db])
-  return rows.map(r => ({ name: r.name, type: 'PROCEDURE', definer: r.definer, paramList: r.paramList || '', returnType: r.returnType || '', body: r.body || '', created: r.created || '', modified: r.modified || '', comment: r.comment || '' }))
+  return getRoutines(connId, db, 'PROCEDURE')
 }
 
 export async function getFunctions(connId: string, db: string): Promise<ProcedureInfo[]> {
-  const rows = await query(connId, `SELECT ROUTINE_NAME as name, ROUTINE_TYPE as type, DEFINER as definer, PARAM_LIST as paramList, DTD_IDENTIFIER as returnType, ROUTINE_BODY as body, CREATED as created, LAST_ALTERED as modified, ROUTINE_COMMENT as comment FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA=? AND ROUTINE_TYPE='FUNCTION'`, [db])
-  return rows.map(r => ({ name: r.name, type: 'FUNCTION', definer: r.definer, paramList: r.paramList || '', returnType: r.returnType || '', body: r.body || '', created: r.created || '', modified: r.modified || '', comment: r.comment || '' }))
+  return getRoutines(connId, db, 'FUNCTION')
 }
 
 export async function getTriggers(connId: string, db: string): Promise<TriggerInfo[]> {
@@ -157,20 +192,22 @@ export async function getEvents(connId: string, db: string): Promise<EventInfo[]
 
 export async function searchObjects(connId: string, db: string, keyword: string): Promise<ObjectSearchResult[]> {
   const like = `%${keyword}%`
+  const [tables, routines, triggers, events] = await Promise.all([
+    query(connId, `SELECT TABLE_NAME as name, TABLE_TYPE as type FROM information_schema.TABLES WHERE TABLE_SCHEMA=? AND TABLE_NAME LIKE ?`, [db, like]),
+    query(connId, `SELECT ROUTINE_NAME as name, ROUTINE_TYPE as type FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA=? AND ROUTINE_NAME LIKE ?`, [db, like]),
+    query(connId, `SELECT TRIGGER_NAME as name FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA=? AND TRIGGER_NAME LIKE ?`, [db, like]),
+    query(connId, `SELECT EVENT_NAME as name FROM information_schema.EVENTS WHERE EVENT_SCHEMA=? AND EVENT_NAME LIKE ?`, [db, like]),
+  ])
   const results: ObjectSearchResult[] = []
-  const tables = await query(connId, `SELECT TABLE_NAME as name, TABLE_TYPE as type FROM information_schema.TABLES WHERE TABLE_SCHEMA=? AND TABLE_NAME LIKE ?`, [db, like])
   for (const t of tables) {
     results.push({ name: t.name, type: t.type === 'VIEW' ? 'VIEW' : 'TABLE', database: db })
   }
-  const routines = await query(connId, `SELECT ROUTINE_NAME as name, ROUTINE_TYPE as type FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA=? AND ROUTINE_NAME LIKE ?`, [db, like])
   for (const r of routines) {
     results.push({ name: r.name, type: r.type, database: db })
   }
-  const triggers = await query(connId, `SELECT TRIGGER_NAME as name FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA=? AND TRIGGER_NAME LIKE ?`, [db, like])
   for (const t of triggers) {
     results.push({ name: t.name, type: 'TRIGGER', database: db })
   }
-  const events = await query(connId, `SELECT EVENT_NAME as name FROM information_schema.EVENTS WHERE EVENT_SCHEMA=? AND EVENT_NAME LIKE ?`, [db, like])
   for (const e of events) {
     results.push({ name: e.name, type: 'EVENT', database: db })
   }
