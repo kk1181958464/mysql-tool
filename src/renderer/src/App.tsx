@@ -40,8 +40,18 @@ export default function App() {
     const el = document.documentElement.style
     if (accentColor) {
       el.setProperty('--accent', accentColor)
+      el.setProperty('--accent-solid', accentColor)
+      el.setProperty('--accent-fg', '#ffffff')
+      el.setProperty('--accent-hover', `color-mix(in srgb, ${accentColor} 86%, #000)`)
+      el.setProperty('--accent-bg', `color-mix(in srgb, ${accentColor} 12%, transparent)`)
+      el.setProperty('--accent-ring', `color-mix(in srgb, ${accentColor} 26%, transparent)`)
     } else {
       el.removeProperty('--accent')
+      el.removeProperty('--accent-solid')
+      el.removeProperty('--accent-fg')
+      el.removeProperty('--accent-hover')
+      el.removeProperty('--accent-bg')
+      el.removeProperty('--accent-ring')
     }
   }, [accentColor])
 

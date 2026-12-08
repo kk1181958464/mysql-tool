@@ -1,13 +1,15 @@
 import { useState, useMemo, useEffect, useRef, useLayoutEffect } from 'react'
 import { Tree, Empty, Modal, Button, Select, toast } from './ui'
 import {
-  DatabaseOutlined,
-  TableOutlined,
-  EyeOutlined,
-  CodeOutlined,
-  ThunderboltOutlined,
-  ClockCircleOutlined,
-  FolderOutlined,
+  Database,
+  Table2,
+  Eye,
+  Code2,
+  Zap,
+  Clock,
+  Folder,
+} from 'lucide-react'
+import {
   LoadingOutlined,
   EditOutlined,
   DeleteOutlined,
@@ -264,11 +266,11 @@ export default function ConnectionTree({ filterText = '' }: Props) {
         children.push({
           key: `folder:${db.name}:tables`,
           title: tablesLoaded ? `表 (${realTables.length})` : '表',
-          icon: <FolderOutlined style={{ color: 'var(--text-muted)' }} />,
+          icon: <Folder size={13} strokeWidth={1.65} style={{ color: 'var(--text-muted)', opacity: 0.78 }} />,
           children: realTables.map((t) => ({
             key: `table:${db.name}:${t.name}`,
             title: t.name,
-            icon: <TableOutlined style={{ color: 'var(--color-cyan)' }} />,
+            icon: <Table2 size={13} strokeWidth={1.65} style={{ color: 'var(--text-muted)', opacity: 0.72 }} />,
             isLeaf: true,
           })),
         })
@@ -276,21 +278,21 @@ export default function ConnectionTree({ filterText = '' }: Props) {
         children.push({
           key: `folder:${db.name}:views`,
           title: tablesLoaded ? `视图 (${views.length})` : '视图',
-          icon: <FolderOutlined style={{ color: 'var(--text-muted)' }} />,
+          icon: <Folder size={13} strokeWidth={1.65} style={{ color: 'var(--text-muted)', opacity: 0.78 }} />,
           children: views.map((v) => ({
             key: `view:${db.name}:${v.name}`,
             title: v.name,
-            icon: <EyeOutlined style={{ color: 'var(--color-purple)' }} />,
+            icon: <Eye size={13} strokeWidth={1.65} style={{ color: 'var(--text-muted)', opacity: 0.72 }} />,
             isLeaf: true,
           })),
         })
 
         if (!filter) {
           children.push(
-            { key: `folder:${db.name}:procedures`, title: '存储过程', icon: <CodeOutlined style={{ color: 'var(--color-yellow)' }} />, children: [] },
-            { key: `folder:${db.name}:functions`, title: '函数', icon: <CodeOutlined style={{ color: 'var(--color-peach)' }} />, children: [] },
-            { key: `folder:${db.name}:triggers`, title: '触发器', icon: <ThunderboltOutlined style={{ color: 'var(--error)' }} />, children: [] },
-            { key: `folder:${db.name}:events`, title: '事件', icon: <ClockCircleOutlined style={{ color: 'var(--text-muted)' }} />, children: [] },
+            { key: `folder:${db.name}:procedures`, title: '存储过程', icon: <Code2 size={13} strokeWidth={1.65} style={{ color: 'var(--text-muted)', opacity: 0.72 }} />, children: [] },
+            { key: `folder:${db.name}:functions`, title: '函数', icon: <Code2 size={13} strokeWidth={1.65} style={{ color: 'var(--text-muted)', opacity: 0.72 }} />, children: [] },
+            { key: `folder:${db.name}:triggers`, title: '触发器', icon: <Zap size={13} strokeWidth={1.65} style={{ color: 'var(--text-muted)', opacity: 0.72 }} />, children: [] },
+            { key: `folder:${db.name}:events`, title: '事件', icon: <Clock size={13} strokeWidth={1.65} style={{ color: 'var(--text-muted)', opacity: 0.72 }} />, children: [] },
           )
         }
       }
@@ -298,7 +300,7 @@ export default function ConnectionTree({ filterText = '' }: Props) {
       const titleNode = remark
         ? (
           <span className={dbOpen ? 'db-node-open' : 'db-node-closed'}>
-            {db.name} <span style={{ color: 'var(--accent)', fontSize: 11, marginLeft: 4 }}>{remark}</span>
+            {db.name} <span style={{ color: 'var(--text-muted)', fontSize: 11, fontWeight: 400, marginLeft: 5, opacity: 0.85 }}>{remark}</span>
           </span>
         )
         : (
@@ -309,7 +311,7 @@ export default function ConnectionTree({ filterText = '' }: Props) {
       return {
         key: dbKey,
         title: titleNode,
-        icon: <DatabaseOutlined className={dbOpen ? 'db-icon-open' : 'db-icon-closed'} />,
+        icon: <Database size={13} strokeWidth={1.65} className={dbOpen ? 'db-icon-open' : 'db-icon-closed'} />,
         children: dbOpen ? children : undefined,
       }
     }).filter(Boolean) as TreeNode[]
@@ -872,9 +874,9 @@ export default function ConnectionTree({ filterText = '' }: Props) {
         ]
       }
       return [
-        { key: 'closeDatabase', label: '关闭数据库', icon: <FolderOutlined /> },
+        { key: 'closeDatabase', label: '关闭数据库', icon: <Folder size={13} strokeWidth={1.7} /> },
         { type: 'divider' },
-        { key: 'newQuery', label: '新建查询', icon: <CodeOutlined /> },
+        { key: 'newQuery', label: '新建查询', icon: <Code2 size={13} strokeWidth={1.7} /> },
         { key: 'createTable', label: '新建表', icon: <PlusOutlined /> },
         { type: 'divider' },
         { key: 'exportStructure', label: '转储SQL(仅结构)', icon: <ExportOutlined /> },
@@ -888,7 +890,7 @@ export default function ConnectionTree({ filterText = '' }: Props) {
     }
     if (nodeKey.startsWith('folder:') && nodeKey.includes(':tables')) {
       return [
-        { key: 'newQuery', label: '新建查询', icon: <CodeOutlined /> },
+        { key: 'newQuery', label: '新建查询', icon: <Code2 size={13} strokeWidth={1.7} /> },
         { key: 'createTable', label: '新建表', icon: <PlusOutlined /> },
         { type: 'divider' },
         { key: 'exportStructure', label: '转储SQL(仅结构)', icon: <ExportOutlined /> },
@@ -900,7 +902,7 @@ export default function ConnectionTree({ filterText = '' }: Props) {
     if (nodeKey.startsWith('table:')) {
       return [
         { key: 'open', label: '打开表', icon: <FolderOpenOutlined /> },
-        { key: 'newQuery', label: '新建查询', icon: <CodeOutlined /> },
+        { key: 'newQuery', label: '新建查询', icon: <Code2 size={13} strokeWidth={1.7} /> },
         { key: 'design', label: '编辑表', icon: <EditOutlined /> },
         { key: 'rename', label: '重命名', icon: <FormOutlined /> },
         { key: 'truncate', label: '清空表', danger: true, icon: <ClearOutlined /> },
@@ -916,7 +918,7 @@ export default function ConnectionTree({ filterText = '' }: Props) {
   }
 
   if (!activeConnectionId) {
-    return <Empty description="选择一个连接开始浏览数据库" icon={<DatabaseOutlined />} />
+    return <Empty description="选择一个连接开始浏览数据库" icon={<Database size={28} strokeWidth={1.4} />} />
   }
 
   if (connectionError && activeConnectionId) {
@@ -938,7 +940,7 @@ export default function ConnectionTree({ filterText = '' }: Props) {
   }
 
   if (dbs.length === 0) {
-    return <Empty description="暂无数据库，请检查连接" icon={<DatabaseOutlined />} />
+    return <Empty description="暂无数据库，请检查连接" icon={<Database size={28} strokeWidth={1.4} />} />
   }
 
   return (
@@ -1008,8 +1010,7 @@ export default function ConnectionTree({ filterText = '' }: Props) {
           <>
             <Button variant="default" onClick={() => setCloseDbConfirm(null)}>取消</Button>
             <Button
-              variant="primary"
-              style={{ background: 'var(--warning)' }}
+              variant="danger"
               onClick={() => {
                 if (!activeConnectionId || !closeDbConfirm) return
                 const { dbName, tabIdsToClose } = closeDbConfirm
@@ -1056,7 +1057,7 @@ export default function ConnectionTree({ filterText = '' }: Props) {
         footer={
           <>
             <Button variant="default" onClick={() => setDeleteConfirm(null)}>取消</Button>
-            <Button variant="primary" onClick={handleDeleteDb} disabled={deleting} style={{ background: 'var(--error)' }}>
+            <Button variant="danger" onClick={handleDeleteDb} disabled={deleting}>
               {deleting ? '删除中...' : '确认删除'}
             </Button>
           </>

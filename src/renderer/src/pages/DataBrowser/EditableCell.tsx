@@ -44,30 +44,47 @@ export const fmtValue = (val: unknown, isDateOnly = false): string => {
 }
 
 const cellStyle: React.CSSProperties = {
-  cursor: 'text', display: 'block', minHeight: 20, padding: '1px 2px',
-  transition: 'background-color 0.1s ease, box-shadow 0.1s ease',
+  cursor: 'text',
+  display: 'block',
+  minHeight: 22,
+  margin: '-3px -6px',
+  padding: '3px 6px',
+  borderRadius: 5,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+  transition: 'background-color 0.12s ease, box-shadow 0.12s ease',
 }
 const cellStyleSelected: React.CSSProperties = {
   ...cellStyle,
-  background: 'var(--accent-bg)',
-  boxShadow: 'inset 2px 0 0 var(--accent)',
+  background: 'var(--cell-selected-bg)',
+  boxShadow: 'var(--cell-selected-ring)',
 }
 const cellStyleUpdated: React.CSSProperties = {
   ...cellStyle,
-  background: 'color-mix(in srgb, var(--warning) 18%, transparent)',
+  background: 'color-mix(in srgb, var(--warning) 10%, transparent)',
+  boxShadow: 'inset 2px 0 0 var(--warning)',
   animation: 'cell-flash 900ms var(--ease-out)',
 }
 const cellStyleSelectedUpdated: React.CSSProperties = {
   ...cellStyleSelected,
-  boxShadow: 'inset 2px 0 0 var(--accent), inset 0 0 0 1px color-mix(in srgb, var(--warning) 80%, transparent)',
+  background: 'color-mix(in srgb, var(--warning) 13%, transparent)',
+  boxShadow: 'inset 2px 0 0 var(--warning), var(--cell-selected-ring)',
 }
-const nullStyle: React.CSSProperties = { color: 'var(--text-muted)', fontStyle: 'italic' }
+const nullStyle: React.CSSProperties = {
+  color: 'var(--text-muted)',
+  opacity: 0.55,
+  fontStyle: 'italic',
+  fontSize: 12,
+  fontFamily: 'ui-monospace, SFMono-Regular, Consolas, monospace',
+}
 const editingCellStyle: React.CSSProperties = {
-  fontSize: 12, color: 'var(--text-primary)', padding: '1px 2px', minHeight: 20,
+  fontSize: 12, color: 'var(--text-primary)', margin: '-3px -6px', padding: '1px 2px', minHeight: 22,
 }
 const editInputStyle: React.CSSProperties = {
-  width: '100%', padding: '2px 4px', border: '1px solid var(--accent)',
-  borderRadius: 3, background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: 12,
+  width: '100%', padding: '2px 6px', border: '1px solid var(--border-focus)',
+  boxShadow: 'var(--focus-ring)',
+  borderRadius: 5, background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: 12,
   outline: 'none', fontFamily: 'Consolas, Monaco, monospace',
 }
 const placeholderStyle: React.CSSProperties = { color: 'var(--text-muted)' }
@@ -249,7 +266,7 @@ export const EditableCell: React.FC<EditableCellProps> = React.memo(({
       onContextMenu={(e) => onContextMenuRef.current(e)}
       style={displayStyle}
     >
-      {value === null ? <span style={nullStyle}>NULL</span> : shownValue}
+      {value === null ? <span style={nullStyle}>null</span> : shownValue}
     </div>
   )
 }, (prev, next) =>

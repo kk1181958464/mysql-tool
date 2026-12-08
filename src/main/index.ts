@@ -143,9 +143,10 @@ function createWindow() {
     minHeight: 700,
     backgroundColor: WINDOW_BACKGROUND[getStartupWindowTheme()],
     icon: getAppIconPath(),
-    frame: false,
+    titleBarStyle: 'hidden',
+    roundedCorners: true,
+    thickFrame: true,
     transparent: false,
-    thickFrame: false,
     show: false,
     webPreferences: {
       contextIsolation: true,

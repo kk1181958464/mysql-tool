@@ -1,13 +1,13 @@
 import React, { useCallback, useRef, useEffect } from 'react'
-import { Button, Select, Space, Tooltip } from '../../components/ui'
+import { Button, Select, Tooltip } from '../../components/ui'
 import {
-  CaretRightOutlined,
-  FileSearchOutlined,
-  FormatPainterOutlined,
-  SnippetsOutlined,
-  PlayCircleOutlined,
-  StopOutlined,
-} from '@ant-design/icons'
+  Play,
+  ScanSearch,
+  Wand2,
+  BookMarked,
+  ListVideo,
+  Square,
+} from 'lucide-react'
 import Editor, { loader } from '@monaco-editor/react'
 import { defineMonacoThemes, getMonacoTheme } from '../../utils/monaco-theme'
 import { getErrorMessage } from '../../utils/error-info'
@@ -782,65 +782,65 @@ const QueryEditor: React.FC<Props> = ({ tabId }) => {
   return (
     <div className="query-editor">
       <div className="query-editor-toolbar">
+        <Select
+          style={{ width: 196 }}
+          placeholder="选择数据库"
+          value={activeDatabase}
+          onChange={(value) => tab && setQueryDatabase(tab.id, value as string)}
+          options={dbOptions}
+        />
+        <Tooltip title="格式化 SQL">
+          <Button size="small" variant="text" onClick={handleFormat}>
+            <Wand2 size={13} strokeWidth={1.7} /> 格式化
+          </Button>
+        </Tooltip>
+        <Tooltip title={executeBlockedReason || 'Explain 当前语句或选区'}>
+          <Button size="small" variant="text" onClick={handleExplain} disabled={tab.isExecuting || !hasSql || !hasValidDatabase}>
+            <ScanSearch size={13.5} strokeWidth={1.7} /> Explain
+          </Button>
+        </Tooltip>
+        <Tooltip title="代码片段">
+          <Button size="small" variant="text" onClick={() => setSnippetOpen(true)}>
+            <BookMarked size={13} strokeWidth={1.7} /> 片段
+          </Button>
+        </Tooltip>
         {!hasValidDatabase && (
-          <span style={{ color: 'var(--warning)', fontSize: 12, marginRight: 8 }}>
+          <span style={{ color: 'var(--warning)', fontSize: 12 }}>
             {executeBlockedReason}
           </span>
         )}
-        <Space>
-          <Tooltip title={executeBlockedReason || '执行当前语句或选区 (Ctrl+Enter)'}>
-            <Button
-              type="primary"
-              size="small"
-              onClick={() => handleExecute('current')}
-              disabled={tab.isExecuting || !hasSql || !hasValidDatabase}
-              loading={tab.isExecuting}
-            >
-              <CaretRightOutlined /> 执行当前
-            </Button>
-          </Tooltip>
+        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6 }}>
+          {tab.isExecuting && (
+            <QueryRunningTimer startedAt={tab.executionStartedAt} />
+          )}
+          {tab.isExecuting && (
+            <Tooltip title="取消当前执行">
+              <Button size="small" variant="danger" onClick={handleCancel}>
+                <Square size={11.5} strokeWidth={2} /> 取消
+              </Button>
+            </Tooltip>
+          )}
           <Tooltip title={executeBlockedReason || '执行全部脚本 (F5)'}>
             <Button
               size="small"
               onClick={() => handleExecute('all')}
               disabled={tab.isExecuting || !hasSql || !hasValidDatabase}
             >
-              <PlayCircleOutlined /> 全部
+              <ListVideo size={13} strokeWidth={1.7} /> 全部
             </Button>
           </Tooltip>
-          {tab.isExecuting && (
-            <Tooltip title="取消当前执行">
-              <Button size="small" variant="danger" onClick={handleCancel}>
-                <StopOutlined /> 取消
-              </Button>
-            </Tooltip>
-          )}
-          {tab.isExecuting && (
-            <QueryRunningTimer startedAt={tab.executionStartedAt} />
-          )}
-          <Tooltip title={executeBlockedReason || 'Explain 当前语句或选区'}>
-            <Button size="small" onClick={handleExplain} disabled={tab.isExecuting || !hasSql || !hasValidDatabase}>
-              <FileSearchOutlined /> Explain
+          <Tooltip title={executeBlockedReason || '执行当前语句或选区 (Ctrl+Enter)'}>
+            <Button
+              variant="primary"
+              size="small"
+              onClick={() => handleExecute('current')}
+              disabled={tab.isExecuting || !hasSql || !hasValidDatabase}
+              loading={tab.isExecuting}
+            >
+              <Play size={12} strokeWidth={2.1} /> 运行
             </Button>
           </Tooltip>
-          <Tooltip title="格式化">
-            <Button size="small" onClick={handleFormat}>
-              <FormatPainterOutlined /> 格式化
-            </Button>
-          </Tooltip>
-          <Tooltip title="代码片段">
-            <Button size="small" onClick={() => setSnippetOpen(true)}>
-              <SnippetsOutlined /> 片段
-            </Button>
-          </Tooltip>
-          <Select
-            style={{ width: 200 }}
-            placeholder="选择数据库"
-            value={activeDatabase}
-            onChange={(value) => tab && setQueryDatabase(tab.id, value as string)}
-            options={dbOptions}
-          />
-        </Space>
+        </div>
       </div>
 
       <PanelGroup direction="vertical" autoSaveId="query-editor-layout" className="query-editor-main">
@@ -857,14 +857,21 @@ const QueryEditor: React.FC<Props> = ({ tabId }) => {
               onMount={handleEditorMount}
               options={{
                 minimap: { enabled: false },
-                fontSize: 14,
+                fontSize: 13.5,
+                lineHeight: 22,
+                padding: { top: 14, bottom: 14 },
                 lineNumbers: 'on',
+                renderLineHighlight: 'line',
                 scrollBeyondLastLine: false,
                 automaticLayout: true,
                 tabSize: 2,
                 wordWrap: 'on',
                 suggestOnTriggerCharacters: true,
                 quickSuggestions: true,
+                scrollbar: {
+                  verticalScrollbarSize: 6,
+                  horizontalScrollbarSize: 6,
+                },
               }}
             />
           </div>

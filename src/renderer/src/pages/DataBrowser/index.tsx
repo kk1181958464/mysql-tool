@@ -1,7 +1,7 @@
 import React from 'react'
 import './DataBrowser.css'
 import { Button, Tooltip } from '../../components/ui'
-import { ReloadOutlined, TableOutlined, EditOutlined, DatabaseOutlined, CodeOutlined } from '@ant-design/icons'
+import { RefreshCw, Table2, SlidersHorizontal, Database, Terminal } from 'lucide-react'
 import { TableData } from './TableData'
 import { TableStructure } from './TableStructure'
 import { useTabStore, DataTab } from '../../stores/tab.store'
@@ -51,7 +51,7 @@ const DataBrowser: React.FC<Props> = ({ tabId }) => {
     <div className="db-page">
       <div className="db-header">
         <div className="td-header-icon db-header-icon">
-          <TableOutlined />
+          <Table2 size={16} strokeWidth={1.65} />
         </div>
         <div className="db-header-main">
           <div className="db-header-title">
@@ -60,7 +60,7 @@ const DataBrowser: React.FC<Props> = ({ tabId }) => {
             {info?.comment && <span className="db-header-comment" title={info.comment}>{info.comment}</span>}
           </div>
           <div className="db-header-meta">
-            <span className="td-meta-db"><DatabaseOutlined /> {tab.database}</span>
+            <span className="td-meta-db"><Database size={12} strokeWidth={1.65} /> {tab.database}</span>
             {meta.map((m) => (
               <React.Fragment key={m}>
                 <span className="td-meta-dot" />
@@ -78,13 +78,13 @@ const DataBrowser: React.FC<Props> = ({ tabId }) => {
         </div>
         <div className="db-header-actions">
           <Tooltip title="刷新" placement="bottom">
-            <Button size="small" variant="text" icon={<ReloadOutlined />} onClick={refresh} />
+            <Button size="small" variant="text" icon={<RefreshCw size={13} strokeWidth={1.7} />} onClick={refresh} />
           </Tooltip>
           <Tooltip title="新建查询" placement="bottom">
-            <Button size="small" variant="text" icon={<CodeOutlined />} onClick={() => addQueryTab(tab.connectionId, tab.database, `SELECT * FROM \`${tab.table.replace(/`/g, '``')}\` LIMIT 100;`)} />
+            <Button size="small" variant="text" icon={<Terminal size={13.5} strokeWidth={1.7} />} onClick={() => addQueryTab(tab.connectionId, tab.database, `SELECT * FROM \`${tab.table.replace(/`/g, '``')}\` LIMIT 100;`)} />
           </Tooltip>
           {info?.type !== 'VIEW' && (
-            <Button size="small" icon={<EditOutlined />} onClick={() => addDesignTab(tab.connectionId, tab.database, tab.table)}>设计表</Button>
+            <Button size="small" icon={<SlidersHorizontal size={13} strokeWidth={1.7} />} onClick={() => addDesignTab(tab.connectionId, tab.database, tab.table)}>设计表</Button>
           )}
         </div>
       </div>

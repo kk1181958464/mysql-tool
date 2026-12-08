@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Button, Checkbox } from '../../components/ui'
-import { InsertRowRightOutlined } from '@ant-design/icons'
+import { Columns3 } from 'lucide-react'
 
 interface Props {
   columns: { name: string }[]
@@ -44,7 +44,7 @@ export function ColumnPicker({ columns, comments, visible, onChange }: Props) {
 
   return (
     <div className="db-popover-anchor" ref={rootRef}>
-      <Button size="small" icon={<InsertRowRightOutlined />} className={hidden > 0 ? 'db-btn-active' : ''} onClick={() => setOpen((v) => !v)}>
+      <Button size="small" variant="text" icon={<Columns3 size={13.5} strokeWidth={1.65} />} className={hidden > 0 ? 'db-btn-active' : ''} onClick={() => setOpen((v) => !v)}>
         列{hidden > 0 ? ` ${visible.size}/${columns.length}` : ''}
       </Button>
       {open && (

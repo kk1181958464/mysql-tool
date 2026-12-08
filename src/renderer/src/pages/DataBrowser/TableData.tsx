@@ -1,6 +1,20 @@
 import React, { useEffect, useState, useCallback, useRef, useMemo } from 'react'
 import { Table, Button, Modal, Toast, toast, Alert, Select, Tooltip } from '../../components/ui'
-import { PlusOutlined, DeleteOutlined, SaveOutlined, MoreOutlined, SearchOutlined, CloseOutlined, ExportOutlined, CodeOutlined, ProfileOutlined, UndoOutlined, CopyOutlined, LeftOutlined, RightOutlined } from '@ant-design/icons'
+import {
+  Plus,
+  Trash2,
+  Save,
+  MoreVertical,
+  Search,
+  X,
+  Download,
+  Code2,
+  PanelRight,
+  Undo2,
+  Copy,
+  ChevronLeft,
+  ChevronRight,
+} from 'lucide-react'
 import { api } from '../../utils/ipc'
 import type { QueryResult } from '../../../../shared/types/query'
 import type { ColumnDetail } from '../../../../shared/types/metadata'
@@ -1453,6 +1467,7 @@ export const TableData: React.FC<Props> = ({ tabId, connectionId, database, tabl
     title: (
       <input
         type="checkbox"
+        className="db-checkbox"
         checked={allChecked}
         onChange={() => {
           if (allChecked) setSelectedRowKeys(new Set())
@@ -1467,6 +1482,7 @@ export const TableData: React.FC<Props> = ({ tabId, connectionId, database, tabl
       return (
         <input
           type="checkbox"
+          className="db-checkbox"
           checked={selectedRowKeys.has(rk)}
           onClick={(e) => {
             const nativeEvent = e.nativeEvent as MouseEvent
@@ -1533,8 +1549,8 @@ export const TableData: React.FC<Props> = ({ tabId, connectionId, database, tabl
           title={columnComment ? `${col.name} - ${columnComment}` : col.name}
           style={{ cursor: 'pointer', lineHeight: 1.2 }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <div style={{ fontWeight: 600 }}>{col.name}</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+            <div style={{ fontWeight: 500, fontFamily: 'var(--font-mono)', fontSize: 11.5, color: 'var(--text-primary)' }}>{col.name}</div>
             {sortDirection && (
               <span style={{ fontSize: 11, color: 'var(--accent)', fontWeight: 700 }}>
                 {sortDirection === 'DESC' ? '↓' : '↑'}
@@ -1553,7 +1569,7 @@ export const TableData: React.FC<Props> = ({ tabId, connectionId, database, tabl
               }}
               title="排序选项"
             >
-              <MoreOutlined />
+              <MoreVertical size={12} strokeWidth={1.7} />
             </button>
           </div>
           {columnComment && (
@@ -1682,15 +1698,15 @@ export const TableData: React.FC<Props> = ({ tabId, connectionId, database, tabl
           <ColumnPicker columns={result.columns} comments={columnComments} visible={visibleColumnNames} onChange={setVisibleColumnNames} />
         )}
         <span className="db-toolbar-sep" />
-        <Button size="small" icon={<PlusOutlined />} disabled={newRows.length > 0} onClick={addEmptyRow}>新增</Button>
-        <Button size="small" icon={<ExportOutlined />} disabled={newRows.length > 0} onClick={() => setExportOpen(true)}>导出</Button>
+        <Button size="small" variant="text" icon={<Plus size={13.5} strokeWidth={1.7} />} disabled={newRows.length > 0} onClick={addEmptyRow}>新增</Button>
+        <Button size="small" variant="text" icon={<Download size={13} strokeWidth={1.7} />} disabled={newRows.length > 0} onClick={() => setExportOpen(true)}>导出</Button>
         <Tooltip title="查看当前页执行的 SQL" placement="bottom">
-          <Button size="small" variant="text" icon={<CodeOutlined />} disabled={!lastSql} onClick={() => setSqlOpen(true)}>SQL</Button>
+          <Button size="small" variant="text" icon={<Code2 size={13.5} strokeWidth={1.7} />} disabled={!lastSql} onClick={() => setSqlOpen(true)}>SQL</Button>
         </Tooltip>
         <div style={{ flex: 1 }} />
         <TableSearchBox value={search} onSearch={setSearch} onClear={clearSearch} />
         <Tooltip title={detailOpen ? '隐藏行详情' : '显示行详情'} placement="bottom">
-          <Button size="small" variant="text" icon={<ProfileOutlined />} className={detailOpen ? 'db-btn-active' : ''} onClick={() => setDetailOpen((v) => !v)}>详情</Button>
+          <Button size="small" variant="text" icon={<PanelRight size={13.5} strokeWidth={1.7} />} className={detailOpen ? 'db-btn-active' : ''} onClick={() => setDetailOpen((v) => !v)}>详情</Button>
         </Tooltip>
       </div>
 
@@ -1708,15 +1724,15 @@ export const TableData: React.FC<Props> = ({ tabId, connectionId, database, tabl
             <>
               {search && (
                 <span className="db-chip">
-                  <SearchOutlined />
+                  <Search size={11.5} strokeWidth={1.7} />
                   <span className="db-chip-label">包含“{search}”</span>
-                  <button type="button" className="db-chip-x" title="清除搜索" onClick={clearSearch}><CloseOutlined /></button>
+                  <button type="button" className="db-chip-x" title="清除搜索" onClick={clearSearch}><X size={10.5} strokeWidth={1.8} /></button>
                 </span>
               )}
               {sortSummary && (
                 <span className="db-chip" title={orderBy}>
                   <span className="db-chip-label">排序：{sortSummary}</span>
-                  <button type="button" className="db-chip-x" title="移除排序" onClick={clearSort}><CloseOutlined /></button>
+                  <button type="button" className="db-chip-x" title="移除排序" onClick={clearSort}><X size={10.5} strokeWidth={1.8} /></button>
                 </span>
               )}
             </>
@@ -1764,13 +1780,13 @@ export const TableData: React.FC<Props> = ({ tabId, connectionId, database, tabl
               const isDetail = detailOpen && rk === detailRowKey
               let style: React.CSSProperties | undefined
               if (isSelected && isNew) {
-                style = { background: 'color-mix(in srgb, var(--accent) 16%, var(--success-bg))' }
+                style = { background: 'color-mix(in srgb, var(--accent) 10%, var(--success-bg))' }
               } else if (isSelected) {
-                style = { background: 'color-mix(in srgb, var(--accent) 13%, transparent)' }
+                style = { background: 'color-mix(in srgb, var(--accent) 7%, transparent)' }
               } else if (isNew) {
                 style = { background: 'var(--success-bg)', animation: 'row-insert var(--dur-slow) var(--ease-out)' }
               } else if (isDetail) {
-                style = { background: 'color-mix(in srgb, var(--accent) 6%, transparent)' }
+                style = { background: 'var(--row-selected-bg)' }
               }
               return { style }
             }}
@@ -1789,9 +1805,9 @@ export const TableData: React.FC<Props> = ({ tabId, connectionId, database, tabl
               {selectedRowKeyList.length > 0 && (
                 <>
                   <span className="db-actionbar-text">已选 <b>{selectedRowKeyList.length}</b> 行</span>
-                  <Button size="small" variant="text" icon={<CopyOutlined />} onClick={() => void writeClipboard(rowsAsTsv(allRowKeys.filter((k) => selectedRowKeys.has(k)), true), `已复制 ${selectedRowKeyList.length} 行`)}>复制</Button>
-                  <Button size="small" variant="text" className="danger-text-btn" icon={<DeleteOutlined />} disabled={deleteBusy} onClick={handleToolbarDelete}>删除</Button>
-                  <button type="button" className="db-actionbar-x" title="取消选择" onClick={() => setSelectedRowKeys(new Set())}><CloseOutlined /></button>
+                  <Button size="small" variant="text" icon={<Copy size={13} strokeWidth={1.7} />} onClick={() => void writeClipboard(rowsAsTsv(allRowKeys.filter((k) => selectedRowKeys.has(k)), true), `已复制 ${selectedRowKeyList.length} 行`)}>复制</Button>
+                  <Button size="small" variant="text" className="danger-text-btn" icon={<Trash2 size={13} strokeWidth={1.7} />} disabled={deleteBusy} onClick={handleToolbarDelete}>删除</Button>
+                  <button type="button" className="db-actionbar-x" title="取消选择" onClick={() => setSelectedRowKeys(new Set())}><X size={12} strokeWidth={1.8} /></button>
                 </>
               )}
               {selectedRowKeyList.length > 0 && (changeCount > 0 || isSaving) && <span className="db-actionbar-sep" />}
@@ -1799,8 +1815,8 @@ export const TableData: React.FC<Props> = ({ tabId, connectionId, database, tabl
                 <>
                   <span className="db-actionbar-dot" />
                   <span className="db-actionbar-text"><b>{changeCount}</b> 处未保存</span>
-                  <Button size="small" variant="text" icon={<UndoOutlined />} disabled={isSaving} onClick={discardChanges}>放弃</Button>
-                  <Button size="small" type="primary" icon={<SaveOutlined />} loading={isSaving} disabled={isSaving} onClick={flushEditingAndSave}>
+                  <Button size="small" variant="text" icon={<Undo2 size={13} strokeWidth={1.7} />} disabled={isSaving} onClick={discardChanges}>放弃</Button>
+                  <Button size="small" type="primary" icon={<Save size={13} strokeWidth={1.7} />} loading={isSaving} disabled={isSaving} onClick={flushEditingAndSave}>
                     {isSaving ? '保存中…' : '保存'}
                   </Button>
                 </>
@@ -1855,7 +1871,7 @@ export const TableData: React.FC<Props> = ({ tabId, connectionId, database, tabl
         </div>
         <div className="db-footer-pager">
           <Select size="small" value={rowsPerPage} options={pageSizeOptions} onChange={(v) => setRowsPerPage(Number(v))} style={{ width: 104 }} />
-          <Button size="small" variant="text" icon={<LeftOutlined />} disabled={loading || page <= 1} onClick={goPrev} />
+          <Button size="small" variant="text" icon={<ChevronLeft size={14} strokeWidth={1.7} />} disabled={loading || page <= 1} onClick={goPrev} />
           {isKeysetMode ? (
             <span className="db-footer-page">第 {page} 页</span>
           ) : (
@@ -1864,7 +1880,7 @@ export const TableData: React.FC<Props> = ({ tabId, connectionId, database, tabl
               {countSource === 'exact' && <span>/ {totalPages}</span>}
             </span>
           )}
-          <Button size="small" variant="text" icon={<RightOutlined />} disabled={nextDisabled} onClick={goNext} />
+          <Button size="small" variant="text" icon={<ChevronRight size={14} strokeWidth={1.7} />} disabled={nextDisabled} onClick={goNext} />
         </div>
       </div>
 
@@ -1944,7 +1960,7 @@ export const TableData: React.FC<Props> = ({ tabId, connectionId, database, tabl
           )}
           <div className="context-menu-item" onClick={() => handleContextAction('hideColumn')}>隐藏此列</div>
           <div className="context-menu-divider" />
-          <div className="context-menu-item danger" onClick={() => handleContextAction('deleteRow')}><DeleteOutlined /> 删除行{suffix}</div>
+          <div className="context-menu-item danger" onClick={() => handleContextAction('deleteRow')}><Trash2 size={13} strokeWidth={1.7} /> 删除行{suffix}</div>
         </div>
         )
       })()}
@@ -1956,8 +1972,8 @@ export const TableData: React.FC<Props> = ({ tabId, connectionId, database, tabl
         onClose={() => setSqlOpen(false)}
         footer={(
           <>
-            <Button variant="default" icon={<CopyOutlined />} onClick={() => void writeClipboard(lastSql, 'SQL 已复制')}>复制</Button>
-            <Button variant="primary" icon={<CodeOutlined />} onClick={() => { addQueryTab(connectionId, database, `${lastSql};`); setSqlOpen(false) }}>在查询中打开</Button>
+            <Button variant="default" icon={<Copy size={13} strokeWidth={1.7} />} onClick={() => void writeClipboard(lastSql, 'SQL 已复制')}>复制</Button>
+            <Button variant="primary" icon={<Code2 size={13.5} strokeWidth={1.7} />} onClick={() => { addQueryTab(connectionId, database, `${lastSql};`); setSqlOpen(false) }}>在查询中打开</Button>
           </>
         )}
       >

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { CloudDownload } from 'lucide-react'
 import {
   CheckCircleOutlined,
-  CloudDownloadOutlined,
   DownloadOutlined,
   ReloadOutlined,
   RocketOutlined,
@@ -74,7 +74,7 @@ export default function AppUpdater() {
     if (state.status === 'checking' || state.status === 'idle') {
       return (
         <div className="app-update-message">
-          <CloudDownloadOutlined className="app-update-hero-icon" />
+          <CloudDownload size={30} strokeWidth={1.5} className="app-update-hero-icon" />
           <strong>正在检查更新</strong>
           <span>当前版本 {state.currentVersion || '-'}</span>
         </div>
@@ -197,7 +197,7 @@ export default function AppUpdater() {
         onClick={openUpdater}
         title={hasUpdate ? `发现新版本 ${state.version || ''}` : '检查更新'}
       >
-        <CloudDownloadOutlined />
+        <CloudDownload size={14} strokeWidth={1.65} />
         {hasUpdate && <span className="app-update-dot" />}
       </button>
       <Modal

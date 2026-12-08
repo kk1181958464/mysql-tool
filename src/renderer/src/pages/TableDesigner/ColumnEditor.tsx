@@ -1,9 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react'
 import { Button, Input, Select, Switch, Tooltip } from '../../components/ui'
 import {
-  PlusOutlined, DeleteOutlined, ArrowUpOutlined, ArrowDownOutlined, KeyOutlined,
-  InsertRowAboveOutlined, ThunderboltOutlined, TableOutlined,
-} from '@ant-design/icons'
+  Plus, Trash2, ArrowUp, ArrowDown, KeyRound,
+  ListPlus, Sparkles, Table2,
+} from 'lucide-react'
 import type { ColumnDesign } from '../../../../shared/types/table-design'
 
 const TYPE_GROUPS: { label: string; types: string[] }[] = [
@@ -179,25 +179,25 @@ export const ColumnEditor: React.FC<Props> = ({ columns, original, onChange }) =
   return (
     <div ref={rootRef} className="td-columns">
       <div className="td-toolbar">
-        <Button size="small" type="primary" icon={<PlusOutlined />} onClick={() => insertAt(columns.length)}>添加字段</Button>
+        <Button size="small" variant="default" icon={<Plus size={13} strokeWidth={1.8} />} onClick={() => insertAt(columns.length)}>添加字段</Button>
         <Tooltip title="在选中字段下方插入" placement="bottom">
-          <Button size="small" variant="text" icon={<InsertRowAboveOutlined />} disabled={selectedIndex === null} onClick={() => selectedIndex !== null && insertAt(selectedIndex + 1)}>插入</Button>
+          <Button size="small" variant="text" icon={<ListPlus size={13.5} strokeWidth={1.7} />} disabled={selectedIndex === null} onClick={() => selectedIndex !== null && insertAt(selectedIndex + 1)}>插入</Button>
         </Tooltip>
         <span className="td-toolbar-sep" />
         <Tooltip title="上移 (Alt+↑)" placement="bottom">
-          <Button size="small" variant="text" icon={<ArrowUpOutlined />} disabled={selectedIndex === null || selectedIndex === 0} onClick={() => selectedIndex !== null && move(selectedIndex, -1)} />
+          <Button size="small" variant="text" icon={<ArrowUp size={13} strokeWidth={1.7} />} disabled={selectedIndex === null || selectedIndex === 0} onClick={() => selectedIndex !== null && move(selectedIndex, -1)} />
         </Tooltip>
         <Tooltip title="下移 (Alt+↓)" placement="bottom">
-          <Button size="small" variant="text" icon={<ArrowDownOutlined />} disabled={selectedIndex === null || selectedIndex === columns.length - 1} onClick={() => selectedIndex !== null && move(selectedIndex, 1)} />
+          <Button size="small" variant="text" icon={<ArrowDown size={13} strokeWidth={1.7} />} disabled={selectedIndex === null || selectedIndex === columns.length - 1} onClick={() => selectedIndex !== null && move(selectedIndex, 1)} />
         </Tooltip>
         <Tooltip title="设为 / 取消主键" placement="bottom">
-          <Button size="small" variant="text" icon={<KeyOutlined />} disabled={selectedIndex === null} onClick={() => selectedCol && updateSelected({ primaryKey: !selectedCol.primaryKey, nullable: selectedCol.primaryKey ? selectedCol.nullable : false })}>主键</Button>
+          <Button size="small" variant="text" icon={<KeyRound size={13} strokeWidth={1.7} />} disabled={selectedIndex === null} onClick={() => selectedCol && updateSelected({ primaryKey: !selectedCol.primaryKey, nullable: selectedCol.primaryKey ? selectedCol.nullable : false })}>主键</Button>
         </Tooltip>
         <Tooltip title="删除字段" placement="bottom">
-          <Button size="small" variant="text" className="danger-text-btn" icon={<DeleteOutlined />} disabled={selectedIndex === null} onClick={() => selectedIndex !== null && remove(selectedIndex)} />
+          <Button size="small" variant="text" className="danger-text-btn" icon={<Trash2 size={13} strokeWidth={1.7} />} disabled={selectedIndex === null} onClick={() => selectedIndex !== null && remove(selectedIndex)} />
         </Tooltip>
         <div style={{ flex: 1 }} />
-        <Button size="small" variant="text" icon={<ThunderboltOutlined />} onClick={addCommonColumns}>添加常用字段</Button>
+        <Button size="small" variant="text" icon={<Sparkles size={13} strokeWidth={1.7} />} onClick={addCommonColumns}>添加常用字段</Button>
       </div>
 
       <div className="td-body">
@@ -214,12 +214,12 @@ export const ColumnEditor: React.FC<Props> = ({ columns, original, onChange }) =
           <div className="td-grid-rows">
             {columns.length === 0 ? (
               <div className="td-empty">
-                <TableOutlined className="td-empty-icon" />
+                <Table2 size={28} strokeWidth={1.4} className="td-empty-icon" />
                 <div className="td-empty-title">还没有字段</div>
                 <div className="td-empty-desc">可以逐个添加，也可以先放入主键和创建 / 更新时间字段</div>
                 <div className="td-empty-actions">
-                  <Button type="primary" icon={<PlusOutlined />} onClick={() => insertAt(0)}>添加字段</Button>
-                  <Button icon={<ThunderboltOutlined />} onClick={addCommonColumns}>添加 id / created_at / updated_at</Button>
+                  <Button type="primary" icon={<Plus size={13.5} strokeWidth={1.8} />} onClick={() => insertAt(0)}>添加字段</Button>
+                  <Button icon={<Sparkles size={13} strokeWidth={1.7} />} onClick={addCommonColumns}>添加 id / created_at / updated_at</Button>
                 </div>
               </div>
             ) : columns.map((c, i) => {

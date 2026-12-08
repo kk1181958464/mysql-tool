@@ -1,11 +1,23 @@
 import React, { useState, useEffect, useCallback, useRef, useLayoutEffect, useMemo } from 'react'
-import { CloseOutlined, CodeOutlined, TableOutlined, LayoutOutlined, DatabaseOutlined, DashboardOutlined, SwapOutlined, SaveOutlined, PlusOutlined, ApiOutlined } from '@ant-design/icons'
+import {
+  X,
+  Terminal,
+  Table2,
+  SlidersHorizontal,
+  Database,
+  Activity,
+  ArrowLeftRight,
+  HardDriveDownload,
+  Plus,
+  Plug,
+} from 'lucide-react'
 import { useTabStore, Tab } from '../../stores/tab.store'
 import { isTabDirty, registerTabCloseGuard } from '../../stores/tab-close-guard'
 import { Modal, Button, Table } from '../../components/ui'
 import { useConnectionStore } from '../../stores/connection.store'
 import { useAppStore, OPEN_CONNECTION_MANAGER_EVENT } from '../../stores/app.store'
 import { lazyPage } from '../../utils/lazy-page'
+import { WindowControls } from './TitleBar'
 
 const QueryEditor = lazyPage(() => import('../../pages/QueryEditor'))
 const DataBrowser = lazyPage(() => import('../../pages/DataBrowser'))
@@ -91,42 +103,74 @@ const TabContentPane = React.memo(({
 
 function Welcome() {
   const activeConnectionId = useConnectionStore((s) => s.activeConnectionId)
+  const activeConnection = useConnectionStore((s) =>
+    s.activeConnectionId ? s.connections.find((c) => c.id === s.activeConnectionId) : undefined
+  )
   const selectedDatabase = useAppStore((s) => s.selectedDatabase)
   const addQueryTab = useTabStore((s) => s.addQueryTab)
+  const addToolTab = useTabStore((s) => s.addToolTab)
 
   return (
     <div className="welcome">
       <div className="welcome-inner">
-        <svg className="welcome-art" viewBox="0 0 132 108" fill="none" aria-hidden="true">
-          <ellipse cx="66" cy="100" rx="38" ry="5" fill="currentColor" opacity="0.08" />
-          <g className="welcome-float">
-            <path d="M34 22c0-7 14.3-12 32-12s32 5 32 12v52c0 7-14.3 12-32 12s-32-5-32-12V22Z" fill="currentColor" opacity="0.1" />
-            <ellipse cx="66" cy="22" rx="32" ry="12" fill="currentColor" opacity="0.22" />
-            <path d="M34 39c0 7 14.3 12 32 12s32-5 32-12M34 56c0 7 14.3 12 32 12s32-5 32-12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" opacity="0.45" />
-            <path d="M34 22v52c0 7 14.3 12 32 12s32-5 32-12V22" stroke="currentColor" strokeWidth="2" opacity="0.6" />
-            <ellipse cx="66" cy="22" rx="32" ry="12" stroke="currentColor" strokeWidth="2" opacity="0.6" />
-            <circle cx="104" cy="74" r="13" fill="var(--bg-base)" stroke="currentColor" strokeWidth="2" />
-            <path d="M99 74h10M104 69v10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-          </g>
-        </svg>
-        <div className="welcome-title">{activeConnectionId ? '准备就绪' : '欢迎使用 kMysql'}</div>
-        <div className="welcome-desc">
-          {activeConnectionId ? '在左侧数据库树中打开表，或新建一个查询开始工作' : '先添加一个 MySQL 连接，开始浏览和管理你的数据'}
+        <div className="welcome-head">
+          <div className="welcome-mark">k</div>
+          <div className="welcome-title">
+            {activeConnection ? (selectedDatabase || activeConnection.name) : 'kMysql'}
+          </div>
+          <div className="welcome-desc">
+            {activeConnection
+              ? `已连接至 ${activeConnection.name}，在左侧选择数据表或直接开始查询。`
+              : '轻量、克制的 MySQL 桌面工作台。先添加一个连接开始使用。'}
+          </div>
         </div>
-        <div className="welcome-actions">
-          {activeConnectionId ? (
-            <Button variant="primary" icon={<PlusOutlined />} onClick={() => addQueryTab(activeConnectionId, selectedDatabase || undefined)}>
-              新建查询
+
+        {activeConnectionId ? (
+          <div className="welcome-grid">
+            <button
+              type="button"
+              className="welcome-card"
+              onClick={() => addQueryTab(activeConnectionId, selectedDatabase || undefined)}
+            >
+              <span className="welcome-card-title"><Terminal size={14} strokeWidth={1.7} /> 新建查询</span>
+              <span className="welcome-card-desc">编写并执行 SQL（Ctrl+N）</span>
+            </button>
+            <button
+              type="button"
+              className="welcome-card"
+              onClick={() => addToolTab('import-export')}
+            >
+              <span className="welcome-card-title"><ArrowLeftRight size={14} strokeWidth={1.7} /> 导入导出</span>
+              <span className="welcome-card-desc">SQL / CSV / JSON / Excel</span>
+            </button>
+            <button
+              type="button"
+              className="welcome-card"
+              onClick={() => addToolTab('backup')}
+            >
+              <span className="welcome-card-title"><HardDriveDownload size={14} strokeWidth={1.7} /> 备份恢复</span>
+              <span className="welcome-card-desc">一致性快照与定时备份</span>
+            </button>
+            <button
+              type="button"
+              className="welcome-card"
+              onClick={() => window.dispatchEvent(new Event(OPEN_CONNECTION_MANAGER_EVENT))}
+            >
+              <span className="welcome-card-title"><Plug size={14} strokeWidth={1.7} /> 管理连接</span>
+              <span className="welcome-card-desc">切换或配置数据库实例</span>
+            </button>
+          </div>
+        ) : (
+          <div className="welcome-actions">
+            <Button
+              variant="primary"
+              icon={<Plug size={14} strokeWidth={1.7} />}
+              onClick={() => window.dispatchEvent(new Event(OPEN_CONNECTION_MANAGER_EVENT))}
+            >
+              新建连接
             </Button>
-          ) : null}
-          <Button
-            variant={activeConnectionId ? 'default' : 'primary'}
-            icon={<ApiOutlined />}
-            onClick={() => window.dispatchEvent(new Event(OPEN_CONNECTION_MANAGER_EVENT))}
-          >
-            {activeConnectionId ? '管理连接' : '新建连接'}
-          </Button>
-        </div>
+          </div>
+        )}
       </div>
     </div>
   )
@@ -142,13 +186,13 @@ const isAlwaysKeptAlive = (tab: Tab) => {
 const isCacheManagedTab = (tab: Tab) => !isAlwaysKeptAlive(tab)
 
 const TAB_ICONS: Record<string, React.ReactNode> = {
-  query: <CodeOutlined />,
-  data: <TableOutlined />,
-  design: <LayoutOutlined />,
-  objects: <DatabaseOutlined />,
-  performance: <DashboardOutlined />,
-  'import-export': <SwapOutlined />,
-  backup: <SaveOutlined />,
+  query: <Terminal size={13} strokeWidth={1.7} />,
+  data: <Table2 size={13} strokeWidth={1.7} />,
+  design: <SlidersHorizontal size={13} strokeWidth={1.7} />,
+  objects: <Database size={13} strokeWidth={1.7} />,
+  performance: <Activity size={13} strokeWidth={1.7} />,
+  'import-export': <ArrowLeftRight size={13} strokeWidth={1.7} />,
+  backup: <HardDriveDownload size={13} strokeWidth={1.7} />,
 }
 
 export default function MainTabBar() {
@@ -399,44 +443,73 @@ export default function MainTabBar() {
     pendingResolveRef.current = null
   }
 
+  const activeConnectionId = useConnectionStore((s) => s.activeConnectionId)
+
   if (tabs.length === 0) {
-    return <Welcome />
+    return (
+      <div className="workspace-shell">
+        <div className="workspace-topbar">
+          <div className="main-tab-drag" />
+          <WindowControls />
+        </div>
+        <div className="workspace-canvas">
+          <Welcome />
+        </div>
+      </div>
+    )
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      {/* 标签栏 */}
-      <div className="main-tab-bar" ref={tabBarRef}>
-        {tabs.map((tab) => (
-          <div
-            key={tab.id}
-            data-tab-id={tab.id}
-            className={`main-tab ${tab.id === activeTabId ? 'active' : ''} ${closingTabIds.has(tab.id) ? 'closing' : ''}`}
-            onClick={() => setActiveTab(tab.id)}
-            onContextMenu={(e) => handleTabContextMenu(e, tab)}
-          >
-            <span className="main-tab-icon">{TAB_ICONS[tab.type]}</span>
-            <span className="main-tab-title">{tab.title}</span>
-            {tab.type === 'design' && (
-              tab.isDirty
-                ? <span className="main-tab-dirty main-tab-dirty-pulse" style={{ color: 'var(--warning)' }}>●</span>
-                : tab.isSaved
-                  ? <span className="main-tab-dirty" style={{ color: 'var(--success)' }}>●</span>
-                  : null
-            )}
-            {tab.type === 'query' && isTabDirty(tab) && <span className="main-tab-dirty main-tab-dirty-pulse" style={{ color: 'var(--warning)' }}>●</span>}
-            {tab.type === 'data' && tab.isDirty && <span className="main-tab-dirty main-tab-dirty-pulse" style={{ color: 'var(--warning)' }}>●</span>}
-            {tab.closable !== false && (
-              <button className="main-tab-close" onClick={(e) => handleClose(e, tab.id)}>
-                <CloseOutlined />
-              </button>
-            )}
-          </div>
-        ))}
-        <div className="main-tab-indicator" ref={indicatorRef} />
+    <div className="workspace-shell">
+      {/* 极简悬浮标签栏 + 窗口控制融合顶栏 */}
+      <div className="workspace-topbar">
+        <div className="main-tab-bar" ref={tabBarRef}>
+          {tabs.map((tab) => (
+            <div
+              key={tab.id}
+              data-tab-id={tab.id}
+              className={`main-tab ${tab.id === activeTabId ? 'active' : ''} ${closingTabIds.has(tab.id) ? 'closing' : ''}`}
+              onClick={() => setActiveTab(tab.id)}
+              onContextMenu={(e) => handleTabContextMenu(e, tab)}
+            >
+              <span className="main-tab-icon">{TAB_ICONS[tab.type]}</span>
+              <span className="main-tab-title">{tab.title}</span>
+              {tab.type === 'design' && (
+                tab.isDirty
+                  ? <span className="main-tab-dirty main-tab-dirty-pulse" style={{ color: 'var(--warning)' }}>●</span>
+                  : tab.isSaved
+                    ? <span className="main-tab-dirty" style={{ color: 'var(--success)' }}>●</span>
+                    : null
+              )}
+              {tab.type === 'query' && isTabDirty(tab) && <span className="main-tab-dirty main-tab-dirty-pulse" style={{ color: 'var(--warning)' }}>●</span>}
+              {tab.type === 'data' && tab.isDirty && <span className="main-tab-dirty main-tab-dirty-pulse" style={{ color: 'var(--warning)' }}>●</span>}
+              {tab.closable !== false && (
+                <button className="main-tab-close" onClick={(e) => handleClose(e, tab.id)}>
+                  <X size={11.5} strokeWidth={1.8} />
+                </button>
+              )}
+            </div>
+          ))}
+          {activeConnectionId && (
+            <button
+              type="button"
+              className="main-tab-add"
+              title="新建查询 (Ctrl+N)"
+              onClick={() => {
+                const selectedDatabase = useAppStore.getState().selectedDatabase
+                useTabStore.getState().addQueryTab(activeConnectionId, selectedDatabase || undefined)
+              }}
+            >
+              <Plus size={13.5} strokeWidth={1.75} />
+            </button>
+          )}
+          <div className="main-tab-indicator" ref={indicatorRef} />
+        </div>
+        <div className="main-tab-drag" />
+        <WindowControls />
       </div>
-      {/* 标签内容 — 缓存所有 tab，非活跃 display:none */}
-      <div style={{ flex: 1, minHeight: 0, position: 'relative' }}>
+      {/* 悬浮圆角主画布 — 缓存活跃与保活 tab */}
+      <div className="workspace-canvas">
         {tabs.filter((tab) => tab.id === activeTabId || mountedTabIds.has(tab.id)).map((tab) => (
           <TabContentPane
             key={tab.id}

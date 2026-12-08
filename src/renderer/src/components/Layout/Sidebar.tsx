@@ -1,26 +1,29 @@
 import { useState, useRef, useEffect, useCallback, useLayoutEffect } from 'react'
 import { Input, Tooltip, Modal, Button } from '../ui'
 import {
-  MenuFoldOutlined,
-  PlusOutlined,
-  SearchOutlined,
-  LinkOutlined,
-  DisconnectOutlined,
-  EditOutlined,
-  DeleteOutlined,
-  ReloadOutlined,
-  DownOutlined,
-  LoadingOutlined,
-  FolderAddOutlined,
-  ApiOutlined,
-  CheckOutlined,
-  SettingOutlined,
-} from '@ant-design/icons'
-import logoImg from '../../assets/logo-sidebar.png'
+  PanelLeftClose,
+  Plus,
+  Search,
+  Link2,
+  Unlink,
+  Pencil,
+  Trash2,
+  RefreshCw,
+  ChevronDown,
+  FolderPlus,
+  Plug,
+  Check,
+  Settings,
+  Activity,
+  ArrowLeftRight,
+  HardDriveDownload,
+  Terminal,
+} from 'lucide-react'
 import { useAppStore, OPEN_CONNECTION_MANAGER_EVENT } from '../../stores/app.store'
 import { useConnection } from '../../hooks/useConnection'
 import { useConnectionStore } from '../../stores/connection.store'
 import { useDatabaseStore } from '../../stores/database.store'
+import { useTabStore } from '../../stores/tab.store'
 import ConnectionTree from '../ConnectionTree'
 import { ConnAvatar, type ConnState } from '../ConnAvatar'
 import { CreateDatabaseModal } from '../CreateDatabaseModal'
@@ -250,18 +253,18 @@ export default function Sidebar() {
       {/* Header */}
       <div className="sidebar-header">
         <div className="app-logo">
-          <img src={logoImg} alt="KMysql Logo" className="app-logo-img" />
-          <span>KMysql</span>
+          <span className="app-logo-mark">k</span>
+          <span>kMysql</span>
         </div>
         <div style={{ flex: 1 }} />
-        <Tooltip title="管理连接" placement="left">
+        <Tooltip title="管理连接" placement="bottom">
           <button className="nav-btn" style={{ flex: 'none', width: 26, height: 26 }} onClick={() => { setEditingConn(null); setShowConnManager(true) }}>
-            <PlusOutlined style={{ fontSize: 11 }} />
+            <Plus size={14} strokeWidth={1.7} />
           </button>
         </Tooltip>
-        <Tooltip title="收起侧边栏" placement="left">
+        <Tooltip title="收起侧边栏" placement="bottom">
           <button className="nav-btn" style={{ flex: 'none', width: 26, height: 26 }} onClick={toggleSidebar}>
-            <MenuFoldOutlined style={{ fontSize: 11 }} />
+            <PanelLeftClose size={14} strokeWidth={1.7} />
           </button>
         </Tooltip>
       </div>
@@ -284,20 +287,20 @@ export default function Sidebar() {
             </>
           ) : (
             <>
-              <span className="conn-avatar conn-avatar-empty"><ApiOutlined /></span>
+              <span className="conn-avatar conn-avatar-empty"><Plug size={14} strokeWidth={1.7} /></span>
               <span className="conn-text">
                 <span className="conn-name conn-placeholder">选择连接</span>
                 <span className="conn-host">{connections.length ? `共 ${connections.length} 个连接` : '还没有连接'}</span>
               </span>
             </>
           )}
-          <DownOutlined className="conn-chevron" />
+          <ChevronDown size={13} strokeWidth={1.7} className="conn-chevron" />
         </button>
         {dropdownOpen && (
           <div className="conn-dropdown" onKeyDown={handleDropdownKeyDown}>
             {connections.length > 0 && (
               <div className="conn-search">
-                <SearchOutlined />
+                <Search size={13} strokeWidth={1.7} />
                 <input
                   autoFocus
                   value={connFilter}
@@ -340,7 +343,7 @@ export default function Sidebar() {
                               {conn.sslEnabled && <span className="conn-tag">SSL</span>}
                             </span>
                           </span>
-                          {isActive && <CheckOutlined className="conn-check" />}
+                          {isActive && <Check size={13} strokeWidth={2} className="conn-check" />}
                         </div>
                       )
                     })}
@@ -350,10 +353,10 @@ export default function Sidebar() {
             </div>
             <div className="conn-footer">
               <button type="button" onClick={openConnManager}>
-                <PlusOutlined /> 新建连接
+                <Plus size={13} strokeWidth={1.7} /> 新建连接
               </button>
               <button type="button" onClick={openConnManager}>
-                <SettingOutlined /> 管理
+                <Settings size={13} strokeWidth={1.7} /> 管理
               </button>
             </div>
           </div>
@@ -365,64 +368,112 @@ export default function Sidebar() {
         <div className="context-menu" ref={contextMenuRef} style={{ left: contextMenu.x, top: contextMenu.y }}>
           {connectionStatuses[contextMenu.conn.id]?.connected ? (
             <div className="context-menu-item" onClick={() => handleMenuAction('disconnect')}>
-              <DisconnectOutlined /> 断开连接
+              <Unlink size={13} strokeWidth={1.7} /> 断开连接
             </div>
           ) : (
             <div className="context-menu-item" onClick={() => handleMenuAction('connect')}>
-              <LinkOutlined /> 打开连接
+              <Link2 size={13} strokeWidth={1.7} /> 打开连接
             </div>
           )}
           {connectionStatuses[contextMenu.conn.id]?.connected && (
             <div className="context-menu-item" onClick={() => handleMenuAction('createDb')}>
-              <FolderAddOutlined /> 新建数据库
+              <FolderPlus size={13} strokeWidth={1.7} /> 新建数据库
             </div>
           )}
           <div className="context-menu-item" onClick={() => handleMenuAction('edit')}>
-            <EditOutlined /> 编辑连接
+            <Pencil size={13} strokeWidth={1.7} /> 编辑连接
           </div>
           <div className="context-menu-item" onClick={() => handleMenuAction('refresh')}>
-            <ReloadOutlined /> 刷新
+            <RefreshCw size={13} strokeWidth={1.7} /> 刷新
           </div>
           <div className="context-menu-divider" />
           <div className="context-menu-item danger" onClick={() => handleMenuAction('delete')}>
-            <DeleteOutlined /> 删除连接
+            <Trash2 size={13} strokeWidth={1.7} /> 删除连接
           </div>
         </div>
       )}
 
-      {/* Search */}
-      <div className="sidebar-search">
-        <Input
-          size="small"
-          placeholder="搜索库名或备注"
-          prefix={<SearchOutlined style={{ color: 'var(--text-muted)', fontSize: 11 }} />}
-          value={searchText}
-          onChange={(e) => setSearchText(e.target.value)}
-          allowClear
-        />
+      {/* Quick New Query */}
+      {activeConnection && connectionStatuses[activeConnection.id]?.connected && (
+        <div className="sidebar-quick-action">
+          <button
+            type="button"
+            className="sidebar-new-query-btn"
+            onClick={() => {
+              const selectedDatabase = useAppStore.getState().selectedDatabase
+              useTabStore.getState().addQueryTab(activeConnection.id, selectedDatabase || undefined)
+            }}
+          >
+            <Terminal size={13.5} strokeWidth={1.7} />
+            <span>新建查询</span>
+            <span className="sidebar-new-query-kbd">Ctrl N</span>
+          </button>
+        </div>
+      )}
+
+      {/* Section Header + Search */}
+      <div className="sidebar-section-head">
+        <span className="sidebar-section-label">数据库</span>
         {activeConnection && connectionStatuses[activeConnection.id]?.connected && (
-          <>
+          <div className="sidebar-section-actions">
             <Tooltip title="新建数据库" placement="bottom">
-              <button className="nav-btn sidebar-tool-btn" onClick={() => { setCreateDbConnId(activeConnection.id); setShowCreateDb(true) }}>
-                <FolderAddOutlined />
+              <button className="nav-btn sidebar-tool-btn" style={{ width: 22, height: 22 }} onClick={() => { setCreateDbConnId(activeConnection.id); setShowCreateDb(true) }}>
+                <FolderPlus size={13} strokeWidth={1.7} />
               </button>
             </Tooltip>
             <Tooltip title="刷新数据库列表" placement="bottom">
               <button
                 className="nav-btn sidebar-tool-btn"
+                style={{ width: 22, height: 22 }}
                 onClick={async () => {
                   await useDatabaseStore.getState().loadDatabases(activeConnection.id, true)
                 }}
               >
-                <ReloadOutlined />
+                <RefreshCw size={12.5} strokeWidth={1.7} />
               </button>
             </Tooltip>
-          </>
+          </div>
         )}
+      </div>
+      <div className="sidebar-search">
+        <Input
+          size="small"
+          placeholder="搜索库名或备注..."
+          prefix={<Search size={12} strokeWidth={1.7} style={{ color: 'var(--text-muted)' }} />}
+          value={searchText}
+          onChange={(e) => setSearchText(e.target.value)}
+          allowClear
+        />
       </div>
 
       <div className="sidebar-tree">
         <ConnectionTree filterText={debouncedSearch} />
+      </div>
+
+      {/* Quiet Bottom Utility Dock */}
+      <div className="sidebar-dock">
+        <div className="sidebar-dock-group">
+          <Tooltip title="导入导出" placement="top">
+            <button type="button" className="sidebar-dock-btn" onClick={() => useTabStore.getState().addToolTab('import-export')}>
+              <ArrowLeftRight size={14} strokeWidth={1.65} />
+            </button>
+          </Tooltip>
+          <Tooltip title="备份恢复" placement="top">
+            <button type="button" className="sidebar-dock-btn" onClick={() => useTabStore.getState().addToolTab('backup')}>
+              <HardDriveDownload size={14} strokeWidth={1.65} />
+            </button>
+          </Tooltip>
+          <Tooltip title="性能监控" placement="top">
+            <button type="button" className="sidebar-dock-btn" onClick={() => useTabStore.getState().addToolTab('performance')}>
+              <Activity size={14} strokeWidth={1.65} />
+            </button>
+          </Tooltip>
+        </div>
+        <Tooltip title="管理连接" placement="top">
+          <button type="button" className="sidebar-dock-btn" onClick={openConnManager}>
+            <Settings size={14} strokeWidth={1.65} />
+          </button>
+        </Tooltip>
       </div>
 
       {showConnManager && (

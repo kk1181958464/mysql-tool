@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { FilterOutlined, PlusOutlined, CloseOutlined, CodeOutlined, SearchOutlined, CheckOutlined } from '@ant-design/icons'
+import { Filter, Plus, Code2 } from 'lucide-react'
+import { CloseOutlined, SearchOutlined, CheckOutlined } from '@ant-design/icons'
 import { Button, DateTimePicker, Tooltip } from '../../components/ui'
 import {
   appendConditionWithJoin,
@@ -215,7 +216,7 @@ export function FilterBar({ columns, mode, tree, where, filterSql, getOperatorOp
           <span className="fb-group-close" aria-hidden>)</span>
           {!selecting && (
             <>
-              <button type="button" className="fb-group-add" title="在此括号内添加条件" onClick={(e) => openEditor('add', child.id, e.currentTarget)}><PlusOutlined /></button>
+              <button type="button" className="fb-group-add" title="在此括号内添加条件" onClick={(e) => openEditor('add', child.id, e.currentTarget)}><Plus size={11.5} strokeWidth={1.8} /></button>
               <button type="button" className="fb-group-unwrap" title="去掉括号，里面的条件保留" onClick={() => apply(ungroupFilterNode(root, child.id))}>去括号</button>
               <button type="button" className="fb-group-x" title="删除整个括号及其中的条件" onClick={() => removeNode(child.id)}><CloseOutlined /></button>
             </>
@@ -236,7 +237,7 @@ export function FilterBar({ columns, mode, tree, where, filterSql, getOperatorOp
         {extra}
         <Tooltip title="切换回条件筛选（WHERE 条件将被清除）" placement="left">
           <button type="button" className="fb-mode active" onClick={() => onApply('simple', tree, '')}>
-            <CodeOutlined /> WHERE
+            <Code2 size={12.5} strokeWidth={1.7} /> WHERE
           </button>
         </Tooltip>
       </div>
@@ -245,7 +246,7 @@ export function FilterBar({ columns, mode, tree, where, filterSql, getOperatorOp
 
   return (
     <div className="fb-bar" ref={barRef}>
-      <span className={`fb-label ${hasConditions ? 'active' : ''}`}><FilterOutlined /></span>
+      <span className={`fb-label ${hasConditions ? 'active' : ''}`}><Filter size={13} strokeWidth={1.7} /></span>
       <div className={`fb-items ${selecting ? 'is-selecting' : ''}`}>
       {renderChildren(root)}
       {!selecting && (
@@ -255,7 +256,7 @@ export function FilterBar({ columns, mode, tree, where, filterSql, getOperatorOp
           disabled={!columns.length}
           onClick={(e) => openEditor('add', root.id, e.currentTarget)}
         >
-          <PlusOutlined /> {hasConditions ? '添加' : '添加筛选条件'}
+          <Plus size={12.5} strokeWidth={1.75} /> {hasConditions ? '添加' : '添加筛选条件'}
         </button>
       )}
       {!selecting && countConditions(root) >= 2 && (
@@ -277,7 +278,7 @@ export function FilterBar({ columns, mode, tree, where, filterSql, getOperatorOp
       {onClearAll && <button type="button" className="db-link" onClick={onClearAll}>清除全部</button>}
       <Tooltip title="直接编写 WHERE 条件" placement="left">
         <button type="button" className="fb-mode" onClick={() => { setEditing(null); onApply('advanced', tree, filterSql) }}>
-          <CodeOutlined /> WHERE
+          <Code2 size={12.5} strokeWidth={1.7} /> WHERE
         </button>
       </Tooltip>
 

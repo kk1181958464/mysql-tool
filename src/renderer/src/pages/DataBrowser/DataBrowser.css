@@ -16,10 +16,10 @@
 .db-header {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--border);
-  background: var(--bg-surface);
+  gap: 14px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--border-light);
+  background: var(--bg-base);
   flex-shrink: 0;
   animation: rise-in var(--dur-slow) var(--ease-out) backwards;
 }
@@ -51,9 +51,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 600;
-  font-family: Consolas, Monaco, monospace;
+  font-family: var(--font-mono);
+  letter-spacing: -0.02em;
   color: var(--text-primary);
 }
 
@@ -79,7 +80,7 @@
   display: inline-flex;
   padding: 2px;
   border-radius: 8px;
-  background: var(--bg-hover);
+  background: var(--bg-inset);
   flex-shrink: 0;
 }
 
@@ -102,10 +103,10 @@
 }
 
 .db-segmented button.active {
-  color: var(--accent);
+  color: var(--text-primary);
   font-weight: 600;
-  background: var(--bg-surface);
-  box-shadow: var(--shadow-sm);
+  background: var(--bg-base);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 0 0 1px var(--border-light);
 }
 
 .db-header-actions {
@@ -141,50 +142,59 @@
 .db-toolbar {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px 12px;
+  gap: 4px;
+  padding: 6px 20px;
   border-bottom: 1px solid var(--border-light);
-  background: var(--bg-surface);
+  background: var(--bg-base);
   flex-shrink: 0;
+}
+
+.db-checkbox {
+  width: 14px;
+  height: 14px;
+  accent-color: var(--accent-solid);
+  cursor: pointer;
+  vertical-align: middle;
 }
 
 .db-toolbar-sep {
   width: 1px;
-  height: 16px;
+  height: 15px;
   margin: 0 4px;
-  background: var(--border);
+  background: var(--border-light);
 }
 
 .ui-btn.db-btn-active {
-  color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
-  background: var(--accent-bg);
+  color: var(--text-primary);
+  border-color: var(--border);
+  background: var(--bg-active);
 }
 
 .db-search {
   display: flex;
   align-items: center;
   gap: 6px;
-  width: 240px;
+  width: 210px;
   height: 28px;
   padding: 0 6px 0 10px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: var(--bg-surface);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--bg-inset);
   color: var(--text-muted);
   font-size: 12px;
-  transition: border-color var(--transition), box-shadow var(--transition), width var(--dur-base) var(--ease-out);
+  transition: border-color var(--transition), box-shadow var(--transition), background-color var(--transition), width var(--dur-base) var(--ease-out);
 }
 
 .db-search:focus-within {
-  width: 300px;
-  border-color: var(--accent);
+  width: 260px;
+  background: var(--bg-base);
+  border-color: var(--border);
   box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
 .db-search.active {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
-  color: var(--accent);
+  border-color: var(--border);
+  color: var(--text-primary);
 }
 
 .db-search input {
@@ -228,10 +238,11 @@
   max-width: 420px;
   height: 24px;
   padding: 0 4px 0 9px;
+  border: 1px solid var(--border-light);
   border-radius: 12px;
   font-size: 12px;
-  color: var(--accent);
-  background: var(--accent-bg);
+  color: var(--text-primary);
+  background: var(--bg-inset);
   animation: pop-in var(--dur-base) var(--ease-spring);
 }
 
@@ -315,13 +326,15 @@ button.db-chip-label:hover {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  padding: 8px 12px 0;
+  padding: 0;
 }
 
 .db-table-wrap > .ui-table-wrapper,
 .db-table-wrap > div:first-child {
   flex: 1;
   min-height: 0;
+  border: none;
+  border-radius: 0;
 }
 
 /* floating action bar */
@@ -333,11 +346,12 @@ button.db-chip-label:hover {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 6px 5px 14px;
+  padding: 5px 7px 5px 14px;
   border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--bg-elevated);
-  box-shadow: var(--shadow-lg);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg-elevated) 92%, transparent);
+  backdrop-filter: blur(10px);
+  box-shadow: var(--shadow);
   font-size: 12px;
   color: var(--text-secondary);
   white-space: nowrap;
@@ -398,9 +412,9 @@ button.db-chip-label:hover {
   justify-content: space-between;
   gap: 12px;
   height: 38px;
-  padding: 0 12px;
+  padding: 0 20px;
   border-top: 1px solid var(--border-light);
-  background: var(--bg-surface);
+  background: var(--bg-base);
   flex-shrink: 0;
   font-size: 12px;
 }
@@ -552,8 +566,8 @@ button.db-chip-label:hover {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  border-left: 1px solid var(--border);
-  background: var(--bg-surface);
+  border-left: 1px solid var(--border-light);
+  background: var(--bg-inset);
   animation: db-detail-in var(--dur-slow) var(--ease-out);
 }
 
@@ -844,9 +858,9 @@ button.db-chip-label:hover {
   flex-wrap: wrap;
   gap: 6px;
   min-height: 40px;
-  padding: 6px 12px;
+  padding: 6px 20px;
   border-bottom: 1px solid var(--border-light);
-  background: var(--bg-surface);
+  background: var(--bg-base);
   flex-shrink: 0;
   z-index: 20;
 }
@@ -871,9 +885,9 @@ button.db-chip-label:hover {
   align-items: center;
   max-width: 360px;
   height: 26px;
-  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
+  border: 1px solid var(--border);
   border-radius: 7px;
-  background: var(--accent-bg);
+  background: var(--bg-inset);
   animation: pop-in var(--dur-base) var(--ease-spring);
   transition: border-color var(--transition), box-shadow var(--transition);
 }

@@ -1,33 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
 import { PanelGroup, Panel, PanelResizeHandle, type ImperativePanelHandle } from 'react-resizable-panels'
 import {
-  MenuUnfoldOutlined,
-  DashboardOutlined,
-  SwapOutlined,
-  SaveOutlined,
-  PlusOutlined,
-} from '@ant-design/icons'
+  PanelLeftOpen,
+  Activity,
+  ArrowLeftRight,
+  HardDriveDownload,
+  Plus,
+} from 'lucide-react'
 import { Tooltip } from '../ui'
 import Sidebar from './Sidebar'
 import StatusBar from './StatusBar'
 import MainTabBar from './MainTabBar'
-import TitleBar from './TitleBar'
 import { useAppStore } from '../../stores/app.store'
 import { useTabStore } from '../../stores/tab.store'
 import { useConnectionStore } from '../../stores/connection.store'
 
-const NAV_ITEMS = [
-  { key: 'performance' as const, icon: <DashboardOutlined />, label: '性能' },
-  { key: 'import-export' as const, icon: <SwapOutlined />, label: '导入导出' },
-  { key: 'backup' as const, icon: <SaveOutlined />, label: '备份' },
-]
-
-const SIDEBAR_ANIMATION_MS = 340
-const BOOT_ANIMATION_MS = 900
-
-const COLLAPSED_NAV = [
-  { key: 'expand', icon: <MenuUnfoldOutlined />, label: '展开侧边栏' },
-]
+const SIDEBAR_ANIMATION_MS = 320
+const BOOT_ANIMATION_MS = 700
 
 export default function AppLayout() {
   const sidebarCollapsed = useAppStore((s) => s.sidebarCollapsed)
@@ -37,12 +26,27 @@ export default function AppLayout() {
   const [sidebarAnimating, setSidebarAnimating] = useState(false)
   const [lockedSidebarWidth, setLockedSidebarWidth] = useState<number | null>(null)
   const sidebarContentRef = useRef<HTMLDivElement>(null)
-  const lastSidebarWidthRef = useRef(240)
+  const lastSidebarWidthRef = useRef(248)
   const [booting, setBooting] = useState(true)
 
   useEffect(() => {
     const timer = window.setTimeout(() => setBooting(false), BOOT_ANIMATION_MS)
     return () => window.clearTimeout(timer)
+  }, [])
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'n') return
+      const target = event.target as HTMLElement | null
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return
+      const connId = useConnectionStore.getState().activeConnectionId
+      if (!connId) return
+      event.preventDefault()
+      const selectedDatabase = useAppStore.getState().selectedDatabase
+      useTabStore.getState().addQueryTab(connId, selectedDatabase || undefined)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
 
   useEffect(() => {
@@ -74,26 +78,46 @@ export default function AppLayout() {
 
   return (
     <div className={`app-layout ${booting ? 'app-boot' : ''}`}>
-      <TitleBar />
       <div className={`app-body ${sidebarAnimating ? 'sidebar-animating' : ''}`}>
         {sidebarCollapsed && (
           <div className="sidebar-collapsed">
-            {COLLAPSED_NAV.map((item) => (
-              <Tooltip key={item.key} title={item.label} placement="right">
-                <button className="sidebar-collapsed-btn" onClick={toggleSidebar}>
-                  {item.icon}
+            <Tooltip title="展开侧边栏" placement="right">
+              <button className="sidebar-collapsed-btn" onClick={toggleSidebar}>
+                <PanelLeftOpen size={15} strokeWidth={1.65} />
+              </button>
+            </Tooltip>
+            {activeConnectionId && (
+              <Tooltip title="新建查询 (Ctrl+N)" placement="right">
+                <button className="sidebar-collapsed-btn" onClick={handleNewQuery}>
+                  <Plus size={15} strokeWidth={1.65} />
                 </button>
               </Tooltip>
-            ))}
+            )}
+            <div style={{ flex: 1 }} />
+            <Tooltip title="导入导出" placement="right">
+              <button className="sidebar-collapsed-btn" onClick={() => useTabStore.getState().addToolTab('import-export')}>
+                <ArrowLeftRight size={15} strokeWidth={1.65} />
+              </button>
+            </Tooltip>
+            <Tooltip title="备份恢复" placement="right">
+              <button className="sidebar-collapsed-btn" onClick={() => useTabStore.getState().addToolTab('backup')}>
+                <HardDriveDownload size={15} strokeWidth={1.65} />
+              </button>
+            </Tooltip>
+            <Tooltip title="性能监控" placement="right">
+              <button className="sidebar-collapsed-btn" onClick={() => useTabStore.getState().addToolTab('performance')}>
+                <Activity size={15} strokeWidth={1.65} />
+              </button>
+            </Tooltip>
           </div>
         )}
 
         <PanelGroup direction="horizontal">
           <Panel
             ref={sidebarPanelRef}
-            defaultSize={20}
+            defaultSize={19}
             minSize={14}
-            maxSize={32}
+            maxSize={30}
             collapsible
             collapsedSize={0}
             onCollapse={() => syncSidebarCollapsed(true)}
@@ -109,30 +133,7 @@ export default function AppLayout() {
           <PanelResizeHandle className="resize-handle" disabled={sidebarCollapsed} style={sidebarCollapsed ? { width: 0 } : undefined} />
           <Panel id="content" order={2}>
             <div className="content-area">
-              {/* Top Navigation Bar */}
-              <div className="content-nav">
-                {activeConnectionId && (
-                  <button className="content-nav-btn" onClick={handleNewQuery}>
-                    <PlusOutlined />
-                    <span>新建查询</span>
-                  </button>
-                )}
-                <div style={{ flex: 1 }} />
-                {NAV_ITEMS.map((item) => (
-                  <button
-                    key={item.key}
-                    className="content-nav-btn"
-                    onClick={() => useTabStore.getState().addToolTab(item.key)}
-                  >
-                    {item.icon}
-                    <span>{item.label}</span>
-                  </button>
-                ))}
-              </div>
-              {/* Page Content */}
-              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-                <MainTabBar />
-              </div>
+              <MainTabBar />
             </div>
           </Panel>
         </PanelGroup>

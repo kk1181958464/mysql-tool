@@ -29,6 +29,13 @@ const getSystemTheme = (): ResolvedTheme =>
 const resolveTheme = (mode: ThemeMode): ResolvedTheme =>
   mode === 'system' ? getSystemTheme() : mode
 
+const UI_THEME_VERSION_KEY = 'uiThemeVersion'
+const CURRENT_UI_THEME_VERSION = '2'
+if (localStorage.getItem(UI_THEME_VERSION_KEY) !== CURRENT_UI_THEME_VERSION) {
+  localStorage.removeItem('accentColor')
+  localStorage.setItem(UI_THEME_VERSION_KEY, CURRENT_UI_THEME_VERSION)
+}
+
 const savedThemeMode = (localStorage.getItem('themeMode') as ThemeMode) || 'system'
 const savedAccentColor = localStorage.getItem('accentColor') || ''
 const savedHeartbeatInterval = normalizeHeartbeatSeconds(localStorage.getItem(HEARTBEAT_SETTING_KEY))

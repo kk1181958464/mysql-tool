@@ -15,15 +15,15 @@ import {
 } from '../../../shared/constants'
 
 const ACCENT_COLORS = [
-  { label: '靛蓝', value: '' },
-  { label: '蓝色', value: '#3b82f6' },
+  { label: '极简黑白', value: '' },
+  { label: '钴蓝', value: '#2563eb' },
+  { label: '靛蓝', value: '#5b5bd6' },
   { label: '紫色', value: '#8b5cf6' },
-  { label: '绿色', value: '#22c55e' },
-  { label: '橙色', value: '#f97316' },
-  { label: '粉色', value: '#ec4899' },
+  { label: '翠绿', value: '#10b981' },
+  { label: '暖橙', value: '#f97316' },
+  { label: '玫粉', value: '#ec4899' },
   { label: '青色', value: '#06b6d4' },
   { label: '红色', value: '#ef4444' },
-  { label: '黄色', value: '#eab308' },
 ]
 
 const PAGINATION_MODE_OPTIONS: { value: PaginationMode; label: string; desc: string }[] = [
@@ -155,7 +155,7 @@ export default function SettingsModal({ open, onClose }: Props) {
             {ACCENT_COLORS.map((c) => (
               <button key={c.label} onClick={() => setAccentColor(c.value)} title={c.label} style={{
                 width: 32, height: 32, borderRadius: '50%', border: `2px solid ${(accentColor || '') === c.value ? 'var(--text-primary)' : 'var(--border)'}`,
-                background: c.value || '#5b5bd6', cursor: 'pointer', transition: 'transform var(--dur-base) var(--ease-spring), border-color var(--transition)',
+                background: c.value || 'linear-gradient(135deg, #111114 50%, #f4f4f6 50%)', cursor: 'pointer', transition: 'transform var(--dur-base) var(--ease-spring), border-color var(--transition)',
               }} />
             ))}
           </div>

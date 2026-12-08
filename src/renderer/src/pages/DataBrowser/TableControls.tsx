@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { SearchOutlined, CloseOutlined } from '@ant-design/icons'
+import { Search, X } from 'lucide-react'
 
 /** 独立持有输入草稿，避免每输入一个字符重渲染整棵 TableData 树 */
 export const TableSearchBox: React.FC<{
@@ -20,7 +20,7 @@ export const TableSearchBox: React.FC<{
 
   return (
     <div className={`db-search ${value ? 'active' : ''}`}>
-      <SearchOutlined />
+      <Search size={12.5} strokeWidth={1.7} />
       <input
         value={draft}
         placeholder="搜索文本字段，回车确认"
@@ -31,7 +31,7 @@ export const TableSearchBox: React.FC<{
           if (e.key === 'Escape') handleClear()
         }}
       />
-      {draft && <button type="button" title="清除" onClick={handleClear}><CloseOutlined /></button>}
+      {draft && <button type="button" title="清除" onClick={handleClear}><X size={11.5} strokeWidth={1.8} /></button>}
     </div>
   )
 })

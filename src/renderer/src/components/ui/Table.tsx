@@ -10,6 +10,7 @@ interface Column<T> {
   sorter?: boolean | ((a: T, b: T) => number)
   ellipsis?: boolean
   resizable?: boolean
+  align?: 'left' | 'center' | 'right'
 }
 
 interface TableVirtualConfig {
@@ -283,7 +284,7 @@ export function Table<T extends Record<string, any>>({
           <thead>
             <tr>
               {columns.map((col, index) => (
-                <th key={col.key || col.dataIndex || String(index)} style={{ position: 'sticky', top: 0 }}>
+                <th key={col.key || col.dataIndex || String(index)} style={{ position: 'sticky', top: 0, textAlign: col.align }}>
                   {col.title}
                   {resizable && (
                     <span
@@ -329,7 +330,7 @@ export function Table<T extends Record<string, any>>({
                   return (
                     <tr key={getRowKey(record, actualIndex)} {...onRow?.(record, actualIndex)}>
                       {columns.map((col, colIndex) => (
-                        <td key={col.key || col.dataIndex || String(colIndex)} className={col.ellipsis ? 'ellipsis' : ''}>
+                        <td key={col.key || col.dataIndex || String(colIndex)} className={col.ellipsis ? 'ellipsis' : ''} style={col.align ? { textAlign: col.align } : undefined}>
                           {col.render ? col.render(getValue(record, col), record, actualIndex) : getValue(record, col)}
                         </td>
                       ))}

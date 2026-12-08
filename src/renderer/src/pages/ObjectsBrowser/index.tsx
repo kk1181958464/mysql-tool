@@ -1,11 +1,12 @@
 import React, { useEffect, useState, useRef, useMemo } from 'react'
 import { createPortal } from 'react-dom'
-import { Table, Button, Space, Input, Modal } from '../../components/ui'
+import './ObjectsBrowser.css'
+import { Table, Button, Modal } from '../../components/ui'
 import {
-  TableOutlined, AppstoreOutlined, ReloadOutlined, PlusOutlined,
-  EditOutlined, DeleteOutlined, SearchOutlined, FolderOpenOutlined,
-  FormOutlined, ClearOutlined, ExportOutlined, ImportOutlined
-} from '@ant-design/icons'
+  Table2, LayoutGrid, RefreshCw, Plus,
+  Pencil, Trash2, Search, FolderOpen,
+  Type, Eraser, Download, FileUp
+} from 'lucide-react'
 import { useDatabaseStore } from '../../stores/database.store'
 import { useTabStore } from '../../stores/tab.store'
 import { api } from '../../utils/ipc'
@@ -643,122 +644,127 @@ export const ObjectsBrowser: React.FC<Props> = ({ connectionId, database }) => {
       key: 'name',
       title: '名称',
       dataIndex: 'name',
-      width: 200,
+      width: 248,
       render: (v: string) => (
-        <span style={{ display: 'inline-flex', alignItems: 'center', whiteSpace: 'nowrap', color: 'var(--accent)', cursor: 'pointer' }}>
-          <TableOutlined style={{ marginRight: 6, flexShrink: 0 }} />{v}
+        <span className="obj-name-cell">{v}</span>
+      )
+    },
+    {
+      key: 'rows',
+      title: '行数',
+      dataIndex: 'rows',
+      width: 84,
+      align: 'right' as const,
+      render: (v: number) => (
+        <span className={`obj-num-cell ${!v ? 'is-zero' : ''}`}>
+          {v != null ? v.toLocaleString() : '-'}
         </span>
       )
     },
-    { key: 'rows', title: '行数', dataIndex: 'rows', width: 100, render: (v: number) => v?.toLocaleString() || '-' },
-    { key: 'dataLength', title: '数据大小', dataIndex: 'dataLength', width: 100, render: formatSize },
-    { key: 'engine', title: '引擎', dataIndex: 'engine', width: 80 },
-    { key: 'collation', title: '排序规则', dataIndex: 'collation', width: 150 },
-    { key: 'createTime', title: '创建时间', dataIndex: 'createTime', width: 160, render: (v: any) => v ? (v instanceof Date ? v.toLocaleString() : String(v)) : '-' },
-    { key: 'updateTime', title: '最后变更时间', dataIndex: 'updateTime', width: 160, render: (v: any) => v ? (v instanceof Date ? v.toLocaleString() : String(v)) : '-' },
-    { key: 'comment', title: '注释', dataIndex: 'comment', ellipsis: true, render: (v: any) => v || '-' },
+    { key: 'dataLength', title: '大小', dataIndex: 'dataLength', width: 90, align: 'right' as const, render: (v: number) => <span className="obj-num-cell">{formatSize(v || 0)}</span> },
+    {
+      key: 'engine',
+      title: '引擎',
+      dataIndex: 'engine',
+      width: 82,
+      render: (v: any) => v ? <span className="obj-engine-pill">{v}</span> : <span className="obj-meta-cell">-</span>
+    },
+    { key: 'collation', title: '排序规则', dataIndex: 'collation', width: 152, render: (v: any) => <span className="obj-mono-meta">{v || '-'}</span> },
+    { key: 'createTime', title: '创建时间', dataIndex: 'createTime', width: 154, render: (v: any) => <span className="obj-mono-meta">{v ? (v instanceof Date ? v.toLocaleString() : String(v)) : '-'}</span> },
+    { key: 'updateTime', title: '最后变更时间', dataIndex: 'updateTime', width: 154, render: (v: any) => <span className="obj-mono-meta">{v ? (v instanceof Date ? v.toLocaleString() : String(v)) : '-'}</span> },
+    { key: 'comment', title: '注释', dataIndex: 'comment', width: 184, ellipsis: true, render: (v: any) => <span className="obj-comment-cell" title={v || undefined}>{v || '-'}</span> },
   ]
 
   return (
-    <div ref={rootRef} style={{ height: '100%', display: 'flex', flexDirection: 'column', padding: 12, position: 'relative' }}
+    <div
+      ref={rootRef}
+      className="obj-page"
       onDragOver={(e) => e.preventDefault()}
       onDragEnter={handleDragEnter}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
       {dragOver && (
-        <div style={{ position: 'absolute', inset: 0, background: 'var(--accent-bg)', border: '2px dashed var(--accent)', animation: 'fade-in var(--dur-fast) ease', borderRadius: 8, zIndex: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, color: 'var(--accent)', pointerEvents: 'none' }}>
+        <div className="obj-drop-overlay">
           拖放 .sql 文件到此处导入
         </div>
       )}
-      {/* 工具栏 */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-        <Button size="small" onClick={handleNewTable}><PlusOutlined /> 新建表</Button>
-        <Button size="small" onClick={handleImportSql} disabled={importing}><ImportOutlined /> {importing ? '导入中...' : '导入SQL'}</Button>
-        <Button size="small" onClick={handleRefresh}><ReloadOutlined /> 刷新</Button>
-        {validSelectedTableNames.length > 0 && (
-          <Button size="small" type="danger" onClick={() => setBatchDeleteConfirm(true)}>
-            <DeleteOutlined /> 删除选中({validSelectedTableNames.length})
+
+      {/* 单层极简标题与操作栏 */}
+      <div className="obj-header">
+        <div className="obj-header-left">
+          <span className="obj-title" title={database}>{database}</span>
+          <span className="obj-count">{mergedTables.length}</span>
+          <span className="obj-toolbar-sep" />
+          <Button size="small" variant="text" onClick={handleImportSql} disabled={importing}>
+            <FileUp size={13} strokeWidth={1.7} /> {importing ? '导入中...' : '导入 SQL'}
           </Button>
-        )}
-        <div style={{ flex: 1 }} />
-        <Input
-          prefix={<SearchOutlined />}
-          placeholder="搜索表..."
-          value={filter}
-          onChange={e => setFilter(e.target.value)}
-          style={{ width: 200 }}
-        />
-        <div style={{ display: 'flex', border: '1px solid var(--border)', borderRadius: 4 }}>
-          <button
-            onClick={() => { setViewMode('table'); setStoredViewMode('table') }}
-            style={{
-              padding: '4px 8px',
-              background: viewMode === 'table' ? 'var(--accent-solid)' : 'transparent',
-              color: viewMode === 'table' ? 'var(--accent-fg)' : 'var(--text-secondary)',
-              transition: 'background-color var(--transition), color var(--transition)',
-              border: 'none',
-              cursor: 'pointer',
-              borderRadius: '3px 0 0 3px',
-            }}
-          >
-            <TableOutlined />
-          </button>
-          <button
-            onClick={() => { setViewMode('card'); setStoredViewMode('card') }}
-            style={{
-              padding: '4px 8px',
-              background: viewMode === 'card' ? 'var(--accent-solid)' : 'transparent',
-              color: viewMode === 'card' ? 'var(--accent-fg)' : 'var(--text-secondary)',
-              transition: 'background-color var(--transition), color var(--transition)',
-              border: 'none',
-              cursor: 'pointer',
-              borderRadius: '0 3px 3px 0',
-            }}
-          >
-            <AppstoreOutlined />
-          </button>
+          <Button size="small" variant="text" onClick={handleRefresh}>
+            <RefreshCw size={12.5} strokeWidth={1.7} /> 刷新
+          </Button>
+          {validSelectedTableNames.length > 0 && (
+            <>
+              <span className="obj-toolbar-sep" />
+              <button type="button" className="obj-danger-btn" onClick={() => setBatchDeleteConfirm(true)}>
+                <Trash2 size={12.5} strokeWidth={1.7} /> 删除 ({validSelectedTableNames.length})
+              </button>
+            </>
+          )}
+        </div>
+        <div className="obj-header-right">
+          <div className="obj-search">
+            <Search size={12.5} strokeWidth={1.7} />
+            <input
+              placeholder="搜索表..."
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+            />
+            {filter && (
+              <button type="button" className="obj-search-clear" onClick={() => setFilter('')} title="清空">✕</button>
+            )}
+          </div>
+          <div className="obj-segmented" role="tablist" aria-label="视图切换">
+            <button
+              type="button"
+              className={viewMode === 'table' ? 'active' : ''}
+              title="表格视图"
+              onClick={() => { setViewMode('table'); setStoredViewMode('table') }}
+            >
+              <Table2 size={13} strokeWidth={1.7} />
+            </button>
+            <button
+              type="button"
+              className={viewMode === 'card' ? 'active' : ''}
+              title="卡片视图"
+              onClick={() => { setViewMode('card'); setStoredViewMode('card') }}
+            >
+              <LayoutGrid size={13} strokeWidth={1.7} />
+            </button>
+          </div>
+          <Button variant="primary" size="small" onClick={handleNewTable}>
+            <Plus size={13.5} strokeWidth={2} /> 新建表
+          </Button>
         </div>
       </div>
 
-      {/* 统计信息 */}
-      <div style={{ marginBottom: 8, fontSize: 12, color: 'var(--text-muted)' }}>
-        共 {mergedTables.length} 个表
-      </div>
       {error && (
-        <ErrorNotice
-          error={error}
-          fallbackTitle="加载表信息失败"
-          onRetry={() => loadTableStatus(true)}
-          onClose={() => setError('')}
-          style={{ marginBottom: 8 }}
-        />
+        <div className="obj-error-wrap">
+          <ErrorNotice
+            error={error}
+            fallbackTitle="加载表信息失败"
+            onRetry={() => loadTableStatus(true)}
+            onClose={() => setError('')}
+          />
+        </div>
       )}
 
       {/* 内容区 */}
       <div
-        style={{
-          flex: 1,
-          minHeight: 0,
-          overflow: viewMode === 'table' ? 'hidden' : 'auto',
-          userSelect: 'none',
-        }}
+        className="obj-body"
         onContextMenu={e => e.preventDefault()}
       >
         {showEmptyState ? (
-          <div style={{
-            height: '100%',
-            minHeight: 320,
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: 'var(--text-muted)',
-            textAlign: 'center',
-            border: '1px solid var(--border)',
-            borderRadius: 8,
-            background: 'var(--bg-surface)',
-          }}>
+          <div className="obj-empty">
             <div style={{ margin: '0 auto 12px', width: 64 }}>
               <svg width="64" height="48" viewBox="0 0 64 48" fill="none">
                 <ellipse cx="32" cy="44" rx="32" ry="4" fill="currentColor" opacity="0.08"/>
@@ -769,33 +775,35 @@ export const ObjectsBrowser: React.FC<Props> = ({ connectionId, database }) => {
                 <rect x="18" y="33" width="8" height="2" rx="1" fill="currentColor" opacity="0.06"/>
               </svg>
             </div>
-            <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--text-secondary)', marginBottom: 4 }}>暂无数据</div>
-            <div style={{ fontSize: 12, opacity: 0.7 }}>当前没有可显示的记录</div>
+            <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--text-secondary)', marginBottom: 4 }}>暂无数据表</div>
+            <div style={{ fontSize: 12, opacity: 0.7 }}>点击右上角新建表或直接拖入 .sql 文件</div>
           </div>
         ) : viewMode === 'table' ? (
-          <Table
-            size="small"
-            loading={loading}
-            columns={columns}
-            dataSource={mergedTables}
-            rowKey="name"
-            resizable
-            scroll={{ x: 'max-content', y: '100%' }}
-            virtual={{
-              enabled: mergedTables.length >= OBJECTS_VIRTUAL_THRESHOLD,
-              rowHeight: 34,
-              overscan: 8,
-              threshold: OBJECTS_VIRTUAL_THRESHOLD,
-            }}
-            onRow={(record) => ({
-              onClick: (e) => handleRowClick(record.name, e),
-              onDoubleClick: () => { window.getSelection()?.removeAllRanges(); handleOpen(record.name) },
-              onContextMenu: (e) => handleContextMenu(e, record.name),
-              style: selectedTables.has(record.name) ? { background: 'color-mix(in srgb, var(--accent) 24%, transparent)' } : undefined,
-            })}
-          />
+          <div className="obj-table-wrap">
+            <Table
+              size="small"
+              loading={loading}
+              columns={columns}
+              dataSource={mergedTables}
+              rowKey="name"
+              resizable
+              scroll={{ x: 'max-content', y: '100%' }}
+              virtual={{
+                enabled: mergedTables.length >= OBJECTS_VIRTUAL_THRESHOLD,
+                rowHeight: 36,
+                overscan: 8,
+                threshold: OBJECTS_VIRTUAL_THRESHOLD,
+              }}
+              onRow={(record) => ({
+                onClick: (e) => handleRowClick(record.name, e),
+                onDoubleClick: () => { window.getSelection()?.removeAllRanges(); handleOpen(record.name) },
+                onContextMenu: (e) => handleContextMenu(e, record.name),
+                style: selectedTables.has(record.name) ? { background: 'var(--row-selected-bg)' } : undefined,
+              })}
+            />
+          </div>
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 12 }}>
+          <div className="obj-card-grid">
             {loading && Array.from({ length: Math.min(Math.max(mergedTables.length, 6), 12) }, (_, i) => (
               <div key={`skeleton-${i}`} className="skeleton-card" aria-hidden style={{ '--i': i } as React.CSSProperties}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
@@ -810,32 +818,23 @@ export const ObjectsBrowser: React.FC<Props> = ({ connectionId, database }) => {
             {!loading && mergedTables.map(t => (
               <div
                 key={t.name}
-                style={{
-                  background: selectedTables.has(t.name) ? 'color-mix(in srgb, var(--accent) 18%, var(--bg-surface))' : 'var(--bg-surface)',
-                  border: `1px solid ${selectedTables.has(t.name) ? 'var(--accent)' : 'var(--border)'}`,
-                  borderRadius: 8,
-                  padding: 16,
-                  cursor: 'pointer',
-                  transition: 'border-color 0.2s',
-                }}
+                className={`obj-card ${selectedTables.has(t.name) ? 'selected' : ''}`}
                 onClick={(e) => handleRowClick(t.name, e)}
                 onDoubleClick={() => { window.getSelection()?.removeAllRanges(); handleOpen(t.name) }}
                 onContextMenu={(e) => handleContextMenu(e, t.name)}
-                onMouseEnter={e => { if (!selectedTables.has(t.name)) e.currentTarget.style.borderColor = 'var(--accent)' }}
-                onMouseLeave={e => { if (!selectedTables.has(t.name)) e.currentTarget.style.borderColor = 'var(--border)' }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', marginBottom: 8 }}>
-                  <TableOutlined style={{ color: 'var(--accent)', marginRight: 8 }} />
-                  <span style={{ fontWeight: 600, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.name}</span>
+                <div className="obj-card-head">
+                  <Table2 size={13.5} strokeWidth={1.65} className="obj-name-icon" />
+                  <span className="obj-card-title">{t.name}</span>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px 12px', fontSize: 12, color: 'var(--text-secondary)' }}>
-                  <div>行数: <span style={{ color: 'var(--text-primary)' }}>{t.rows?.toLocaleString() || '-'}</span></div>
-                  <div>大小: <span style={{ color: 'var(--text-primary)' }}>{formatSize(t.dataLength || 0)}</span></div>
-                  <div>引擎: <span style={{ color: 'var(--text-primary)' }}>{t.engine || '-'}</span></div>
-                  <div>排序: <span style={{ color: 'var(--text-primary)' }}>{t.collation?.split('_')[0] || '-'}</span></div>
+                <div className="obj-card-meta">
+                  <div>行数: <span>{t.rows?.toLocaleString() || '-'}</span></div>
+                  <div>大小: <span>{formatSize(t.dataLength || 0)}</span></div>
+                  <div>引擎: <span>{t.engine || '-'}</span></div>
+                  <div>排序: <span>{t.collation?.split('_')[0] || '-'}</span></div>
                 </div>
                 {t.comment && (
-                  <div style={{ marginTop: 8, fontSize: 12, color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <div className="obj-card-comment">
                     {t.comment}
                   </div>
                 )}
@@ -857,15 +856,15 @@ export const ObjectsBrowser: React.FC<Props> = ({ connectionId, database }) => {
           style={{ left: contextMenu.x, top: contextMenu.y }}
           onClick={() => setContextMenu(null)}
         >
-          <div className="context-menu-item" onClick={() => handleMenuAction('open')}><FolderOpenOutlined /> 打开表{s}</div>
-          <div className="context-menu-item" onClick={() => handleMenuAction('design')}><EditOutlined /> 编辑表{s}</div>
-          {n <= 1 && <div className="context-menu-item" onClick={() => handleMenuAction('rename')}><FormOutlined /> 重命名</div>}
+          <div className="context-menu-item" onClick={() => handleMenuAction('open')}><FolderOpen size={13} strokeWidth={1.7} /> 打开表{s}</div>
+          <div className="context-menu-item" onClick={() => handleMenuAction('design')}><Pencil size={13} strokeWidth={1.7} /> 编辑表{s}</div>
+          {n <= 1 && <div className="context-menu-item" onClick={() => handleMenuAction('rename')}><Type size={13} strokeWidth={1.7} /> 重命名</div>}
           <div style={{ height: 1, background: 'var(--border)', margin: '4px 0' }} />
-          <div className="context-menu-item danger" onClick={() => handleMenuAction('truncate')}><ClearOutlined /> 清空表{s}</div>
-          <div className="context-menu-item danger" onClick={() => handleMenuAction('drop')}><DeleteOutlined /> 删除表{s}</div>
+          <div className="context-menu-item danger" onClick={() => handleMenuAction('truncate')}><Eraser size={13} strokeWidth={1.7} /> 清空表{s}</div>
+          <div className="context-menu-item danger" onClick={() => handleMenuAction('drop')}><Trash2 size={13} strokeWidth={1.7} /> 删除表{s}</div>
           <div style={{ height: 1, background: 'var(--border)', margin: '4px 0' }} />
-          <div className="context-menu-item" onClick={() => handleMenuAction('exportStructure')}><ExportOutlined /> 转储SQL(仅结构){s}</div>
-          <div className="context-menu-item" onClick={() => handleMenuAction('exportAll')}><ExportOutlined /> 转储SQL(结构+数据){s}</div>
+          <div className="context-menu-item" onClick={() => handleMenuAction('exportStructure')}><Download size={13} strokeWidth={1.7} /> 转储SQL(仅结构){s}</div>
+          <div className="context-menu-item" onClick={() => handleMenuAction('exportAll')}><Download size={13} strokeWidth={1.7} /> 转储SQL(结构+数据){s}</div>
         </div>
         )
       })()}
@@ -874,7 +873,7 @@ export const ObjectsBrowser: React.FC<Props> = ({ connectionId, database }) => {
       <Modal open={!!deleteConfirm} title="删除表" width={400} onClose={() => setDeleteConfirm(null)} footer={
         <>
           <Button variant="default" onClick={() => setDeleteConfirm(null)}>取消</Button>
-          <Button variant="primary" onClick={handleDelete} disabled={operating} style={{ background: 'var(--error)' }}>{operating ? '删除中...' : '确认删除'}</Button>
+          <Button variant="danger" onClick={handleDelete} disabled={operating}>{operating ? '删除中...' : '确认删除'}</Button>
         </>
       }>
         <p>确定要删除表 <strong style={{ color: 'var(--error)' }}>{deleteConfirm}</strong> 吗？</p>
@@ -885,7 +884,7 @@ export const ObjectsBrowser: React.FC<Props> = ({ connectionId, database }) => {
       <Modal open={!!truncateConfirm} title="清空表" width={400} onClose={() => setTruncateConfirm(null)} footer={
         <>
           <Button variant="default" onClick={() => setTruncateConfirm(null)}>取消</Button>
-          <Button variant="primary" onClick={handleTruncate} disabled={operating} style={{ background: 'var(--warning)' }}>{operating ? '清空中...' : '确认清空'}</Button>
+          <Button variant="danger" onClick={handleTruncate} disabled={operating}>{operating ? '清空中...' : '确认清空'}</Button>
         </>
       }>
         <p>确定要清空表 <strong style={{ color: 'var(--warning)' }}>{truncateConfirm}</strong> 的所有数据吗？</p>
@@ -916,7 +915,7 @@ export const ObjectsBrowser: React.FC<Props> = ({ connectionId, database }) => {
       <Modal open={batchDeleteConfirm} title="批量删除表" width={400} onClose={() => setBatchDeleteConfirm(false)} footer={
         <>
           <Button variant="default" onClick={() => setBatchDeleteConfirm(false)}>取消</Button>
-          <Button variant="primary" onClick={handleBatchDelete} disabled={operating || validSelectedTableNames.length === 0} style={{ background: 'var(--error)' }}>{operating ? '删除中...' : `确认删除 ${validSelectedTableNames.length} 个表`}</Button>
+          <Button variant="danger" onClick={handleBatchDelete} disabled={operating || validSelectedTableNames.length === 0}>{operating ? '删除中...' : `确认删除 ${validSelectedTableNames.length} 个表`}</Button>
         </>
       }>
         <p>确定要删除以下 <strong style={{ color: 'var(--error)' }}>{validSelectedTableNames.length}</strong> 个表吗？</p>
@@ -938,9 +937,8 @@ export const ObjectsBrowser: React.FC<Props> = ({ connectionId, database }) => {
           <>
             <Button variant="default" disabled={operating} onClick={() => setBatchTruncateTargets([])}>取消</Button>
             <Button
-              variant="primary"
+              variant="danger"
               disabled={operating || batchTruncateTargets.length === 0}
-              style={{ background: 'var(--warning)' }}
               onClick={handleBatchTruncate}
             >
               {operating ? '清空中...' : `确认清空 ${batchTruncateTargets.length} 个表`}

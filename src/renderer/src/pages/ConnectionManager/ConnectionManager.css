@@ -16,8 +16,8 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: var(--bg-sidebar);
-  border-right: 1px solid var(--border);
+  background: var(--bg-shell);
+  border-right: 1px solid var(--border-light);
 }
 
 .cm-main {
@@ -61,8 +61,8 @@
 }
 
 .cm-new-btn:hover {
-  background: color-mix(in srgb, var(--accent-solid) 88%, #fff);
-  box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--accent-solid) 60%, transparent);
+  background: var(--accent-hover);
+  box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--accent-solid) 45%, transparent);
 }
 
 .cm-new-btn:active {

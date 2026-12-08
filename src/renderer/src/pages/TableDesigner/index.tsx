@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import '../ConnectionManager/ConnectionManager.css'
 import './TableDesigner.css'
 import { Tabs, Button, Tooltip, toast } from '../../components/ui'
-import { SaveOutlined, DiffOutlined, TableOutlined, CodeOutlined, CopyOutlined, DatabaseOutlined } from '@ant-design/icons'
+import { Save, GitCompare, Table2, Code2, Copy, Database } from 'lucide-react'
 import { ColumnEditor } from './ColumnEditor'
 import { IndexEditor } from './IndexEditor'
 import { ForeignKeyEditor } from './ForeignKeyEditor'
@@ -238,7 +238,7 @@ const TableDesigner: React.FC<Props> = ({ tabId }) => {
   return (
     <div className="td-page">
       <div className="td-header">
-        <div className="td-header-icon"><TableOutlined /></div>
+        <div className="td-header-icon"><Table2 size={16} strokeWidth={1.65} /></div>
         <div className="td-header-main">
           <div className="td-title-row">
             <input
@@ -253,7 +253,7 @@ const TableDesigner: React.FC<Props> = ({ tabId }) => {
             {statusChip}
           </div>
           <div className="td-meta-row">
-            <span className="td-meta-db"><DatabaseOutlined /> {database}</span>
+            <span className="td-meta-db"><Database size={12} strokeWidth={1.65} /> {database}</span>
             <span className="td-meta-dot" />
             <input
               className="td-comment-input"
@@ -270,11 +270,11 @@ const TableDesigner: React.FC<Props> = ({ tabId }) => {
         </div>
         <div className="td-header-actions">
           <Tooltip title="查看将要执行的 SQL" placement="bottom">
-            <Button size="small" icon={<CodeOutlined />} onClick={() => setActivePanel('preview')}>预览 SQL</Button>
+            <Button size="small" icon={<Code2 size={13.5} strokeWidth={1.7} />} onClick={() => setActivePanel('preview')}>预览 SQL</Button>
           </Tooltip>
-          {isEdit && <Button size="small" icon={<DiffOutlined />} onClick={() => setDiffOpen(true)} disabled={isSaving || !original}>查看差异</Button>}
+          {isEdit && <Button size="small" icon={<GitCompare size={13.5} strokeWidth={1.7} />} onClick={() => setDiffOpen(true)} disabled={isSaving || !original}>查看差异</Button>}
           <Tooltip title="Ctrl+S" placement="bottom">
-            <Button size="small" type="primary" icon={<SaveOutlined />} onClick={handleSave} loading={isSaving} disabled={isSaving || loading}>
+            <Button size="small" type="primary" icon={<Save size={13} strokeWidth={1.7} />} onClick={handleSave} loading={isSaving} disabled={isSaving || loading}>
               {isEdit ? '保存修改' : '创建表'}
             </Button>
           </Tooltip>
@@ -347,7 +347,7 @@ function SqlPreview({ isEdit, preview }: { isEdit: boolean; preview: { sql: stri
     <div className="td-preview">
       <div className="td-preview-head">
         <span>{isEdit ? '保存时将执行以下语句' : '创建表时将执行以下语句'}</span>
-        <Button size="small" variant="text" icon={<CopyOutlined />} disabled={!preview.sql} onClick={copy}>复制</Button>
+        <Button size="small" variant="text" icon={<Copy size={13} strokeWidth={1.7} />} disabled={!preview.sql} onClick={copy}>复制</Button>
       </div>
       {preview.error ? (
         <div className="td-preview-msg">{preview.error}</div>
