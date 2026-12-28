@@ -1,6 +1,6 @@
 import React from 'react'
 import { Input, Switch, Select } from '../../components/ui'
-import { FolderOpenOutlined } from '@ant-design/icons'
+import { FolderOpen } from 'lucide-react'
 import { FormField, FormSection } from './FormField'
 
 interface Props {
@@ -56,7 +56,7 @@ export const SSLConfig: React.FC<Props> = ({ form, updateField }) => {
                 {form[field] ? (
                   <button type="button" className="ui-btn ui-btn-text ui-btn-medium" onClick={() => updateField(field, '')}>清除</button>
                 ) : null}
-                <button type="button" className="ui-btn ui-btn-default ui-btn-medium" onClick={() => pickFile(field)}><FolderOpenOutlined /> 选择</button>
+                <button type="button" className="ui-btn ui-btn-default ui-btn-medium" onClick={() => pickFile(field)}><FolderOpen size={13.5} strokeWidth={1.75} /> 选择</button>
               </div>
             </FormField>
           ))}

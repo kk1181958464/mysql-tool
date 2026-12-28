@@ -16,7 +16,9 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: var(--bg-shell);
+  background: var(--bg-sidebar);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
   border-right: 1px solid var(--border-light);
 }
 
@@ -52,11 +54,11 @@
   align-items: center;
   justify-content: center;
   border: none;
-  border-radius: 8px;
+  border-radius: 9999px;
   color: var(--accent-fg);
   background: var(--accent-solid);
   cursor: pointer;
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--accent-solid) 30%, transparent);
+  box-shadow: 0 2px 8px -2px color-mix(in srgb, var(--accent-solid) 45%, transparent);
   transition: transform var(--dur-fast) var(--ease-out), background-color var(--transition), box-shadow var(--transition);
 }
 
@@ -136,9 +138,9 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 7px 8px;
+  padding: 8px 10px;
   margin-top: 2px;
-  border-radius: 8px;
+  border-radius: 11px;
   cursor: pointer;
   transition: background-color var(--dur-fast) ease;
   animation: tree-item-in var(--dur-base) var(--ease-out) backwards;
@@ -216,7 +218,7 @@
   align-items: center;
   justify-content: center;
   border: none;
-  border-radius: 6px;
+  border-radius: 9999px;
   background: transparent;
   color: var(--text-secondary);
   font-size: 12px;
@@ -289,14 +291,14 @@
 .cm-status {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 0 7px;
-  border-radius: 9px;
-  font-size: 10px;
+  gap: 5px;
+  padding: 1px 9px;
+  border-radius: 9999px;
+  font-size: 10.5px;
   line-height: 18px;
   font-weight: 500;
   color: var(--text-secondary);
-  background: var(--bg-hover);
+  background: var(--bg-inset);
 }
 
 .cm-status::before {
@@ -314,6 +316,7 @@
 
 .cm-status.on::before {
   background: var(--success);
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--success) 24%, transparent);
 }
 
 .cm-name-input {
@@ -430,9 +433,9 @@
   align-items: center;
   gap: 12px;
   padding: 12px 14px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--bg-surface);
+  border-radius: 14px;
+  border: 1px solid var(--border-light);
+  background: var(--bg-inset);
   cursor: pointer;
 }
 
@@ -451,16 +454,16 @@
   display: flex;
   gap: 8px;
   align-items: flex-start;
-  padding: 10px 12px;
-  border-radius: 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
   font-size: 12px;
   line-height: 1.6;
   color: var(--text-secondary);
   background: var(--accent-bg);
 }
 
+.cm-tip svg,
 .cm-tip .anticon {
-  margin-top: 3px;
   color: var(--accent);
 }
 
@@ -475,18 +478,19 @@
 
 .cm-segmented {
   display: inline-flex;
-  padding: 2px;
-  border-radius: 7px;
-  background: var(--bg-hover);
+  padding: 3px;
+  border-radius: 9999px;
+  background: var(--bg-inset);
 }
 
 .cm-segmented button {
-  padding: 3px 12px;
+  padding: 4px 14px;
   border: none;
-  border-radius: 5px;
+  border-radius: 9999px;
   background: transparent;
   font: inherit;
   font-size: 12px;
+  font-weight: 500;
   color: var(--text-secondary);
   cursor: pointer;
   transition: background-color var(--transition), color var(--transition), box-shadow var(--transition);
@@ -494,8 +498,9 @@
 
 .cm-segmented button.active {
   color: var(--text-primary);
+  font-weight: 600;
   background: var(--bg-surface);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--pill-shadow);
 }
 
 .cm-footer {

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { Tabs, Table, Tag, Button, Space, Dropdown, Empty, Spin } from '../../components/ui'
-import { DownloadOutlined, CheckCircleOutlined, WarningOutlined, CloseCircleOutlined } from '@ant-design/icons'
+import { Tabs, Table, Tag, Button, Dropdown, Empty, Spin } from '../../components/ui'
+import { Download, CheckCircle2, AlertTriangle, XCircle } from 'lucide-react'
 import { useTabStore, QueryTab } from '../../stores/tab.store'
 import { api } from '../../utils/ipc'
 import { reportPerfMetric } from '../../utils/perf'
@@ -98,36 +98,37 @@ const getStatementStatusTag = (statement: QueryStatementResult): { type: 'succes
 // Explain 类型评级
 const getTypeLevel = (type: string): { color: string; icon: React.ReactNode; label: string } => {
   const t = type?.toLowerCase() || ''
-  if (t === 'system' || t === 'const' || t === 'eq_ref') return { color: 'var(--success)', icon: <CheckCircleOutlined />, label: '优秀' }
-  if (t === 'ref' || t === 'range' || t === 'index_merge') return { color: 'var(--accent)', icon: <CheckCircleOutlined />, label: '良好' }
-  if (t === 'index') return { color: 'var(--warning)', icon: <WarningOutlined />, label: '一般' }
-  return { color: 'var(--error)', icon: <CloseCircleOutlined />, label: '较差' }
+  if (t === 'system' || t === 'const' || t === 'eq_ref') return { color: 'var(--success)', icon: <CheckCircle2 size={14} strokeWidth={1.8} />, label: '优秀' }
+  if (t === 'ref' || t === 'range' || t === 'index_merge') return { color: 'var(--accent)', icon: <CheckCircle2 size={14} strokeWidth={1.8} />, label: '良好' }
+  if (t === 'index') return { color: 'var(--warning)', icon: <AlertTriangle size={14} strokeWidth={1.8} />, label: '一般' }
+  return { color: 'var(--error)', icon: <XCircle size={14} strokeWidth={1.8} />, label: '较差' }
 }
 
 // Explain 卡片视图
 const ExplainView: React.FC<{ rows: Record<string, unknown>[] }> = ({ rows }) => (
-  <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 12 }}>
+  <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
     {rows.map((row, i) => {
       const typeInfo = getTypeLevel(row.type as string)
       return (
         <div key={i} style={{
           background: 'var(--bg-surface)',
-          border: '1px solid var(--border)',
-          borderRadius: 8,
+          border: '1px solid var(--border-light)',
+          borderRadius: 14,
           padding: 16,
+          boxShadow: 'var(--shadow-sm)',
           borderLeft: `4px solid ${typeInfo.color}`,
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
             <span style={{
-              background: 'var(--bg-hover)',
+              background: 'var(--bg-inset)',
               padding: '2px 10px',
-              borderRadius: 12,
+              borderRadius: 9999,
               fontSize: 12,
               fontWeight: 600,
             }}>
               #{String(row.id)}
             </span>
-            <span style={{ fontWeight: 600, fontSize: 14 }}>{String(row.table || '(无表)')}</span>
+            <span style={{ fontWeight: 600, fontSize: 14, fontFamily: 'var(--font-mono)' }}>{String(row.table || '(无表)')}</span>
             <span style={{
               color: typeInfo.color,
               display: 'flex',
@@ -135,6 +136,7 @@ const ExplainView: React.FC<{ rows: Record<string, unknown>[] }> = ({ rows }) =>
               gap: 4,
               marginLeft: 'auto',
               fontSize: 12,
+              fontWeight: 500,
             }}>
               {typeInfo.icon} {typeInfo.label}
             </span>
@@ -142,13 +144,13 @@ const ExplainView: React.FC<{ rows: Record<string, unknown>[] }> = ({ rows }) =>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '8px 24px', fontSize: 13 }}>
             <div><span style={{ color: 'var(--text-muted)' }}>访问类型：</span><Tag type={typeInfo.color === 'var(--success)' ? 'success' : typeInfo.color === 'var(--error)' ? 'error' : 'warning'}>{String(row.type || '-')}</Tag></div>
             <div><span style={{ color: 'var(--text-muted)' }}>查询类型：</span>{String(row.select_type || '-')}</div>
-            <div><span style={{ color: 'var(--text-muted)' }}>使用索引：</span><span style={{ color: row.key ? 'var(--success)' : 'var(--error)' }}>{String(row.key || '无')}</span></div>
+            <div><span style={{ color: 'var(--text-muted)' }}>使用索引：</span><span style={{ color: row.key ? 'var(--success)' : 'var(--error)', fontFamily: 'var(--font-mono)' }}>{String(row.key || '无')}</span></div>
             <div><span style={{ color: 'var(--text-muted)' }}>可用索引：</span>{String(row.possible_keys || '-')}</div>
-            <div><span style={{ color: 'var(--text-muted)' }}>扫描行数：</span><span style={{ fontWeight: 600 }}>{typeof row.rows === 'number' ? row.rows.toLocaleString() : '-'}</span></div>
+            <div><span style={{ color: 'var(--text-muted)' }}>扫描行数：</span><span style={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{typeof row.rows === 'number' ? row.rows.toLocaleString() : '-'}</span></div>
             <div><span style={{ color: 'var(--text-muted)' }}>过滤比例：</span>{row.filtered ? `${String(row.filtered)}%` : '-'}</div>
           </div>
           {row.Extra && (
-            <div style={{ marginTop: 10, padding: '8px 12px', background: 'var(--bg-hover)', borderRadius: 6, fontSize: 12, color: 'var(--text-secondary)' }}>
+            <div style={{ marginTop: 10, padding: '8px 12px', background: 'var(--bg-inset)', borderRadius: 10, fontSize: 12, color: 'var(--text-secondary)' }}>
               {String(row.Extra)}
             </div>
           )}
@@ -411,7 +413,7 @@ export const ResultPanel: React.FC<Props> = ({ tabId }) => {
                 <select
                   value={selectedStatement.index}
                   onChange={(e) => setActiveStatementIndex(Math.max(0, statementResults.findIndex((item) => item.index === Number(e.target.value))))}
-                  style={{ minWidth: 220, padding: '4px 8px', background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border)', borderRadius: 6 }}
+                  style={{ minWidth: 220, padding: '4px 12px', background: 'var(--bg-inset)', color: 'var(--text-primary)', border: '1px solid transparent', borderRadius: 9999 }}
                 >
                   {statementResults.map((item) => (
                     <option key={item.index} value={item.index}>
@@ -434,7 +436,7 @@ export const ResultPanel: React.FC<Props> = ({ tabId }) => {
                 <select
                   value={selectedStatement.index}
                   onChange={(e) => setActiveStatementIndex(Math.max(0, statementResults.findIndex((item) => item.index === Number(e.target.value))))}
-                  style={{ minWidth: 220, padding: '4px 8px', background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border)', borderRadius: 6 }}
+                  style={{ minWidth: 220, padding: '4px 12px', background: 'var(--bg-inset)', color: 'var(--text-primary)', border: '1px solid transparent', borderRadius: 9999 }}
                 >
                   {statementResults.map((item) => (
                     <option key={item.index} value={item.index}>
@@ -449,9 +451,9 @@ export const ResultPanel: React.FC<Props> = ({ tabId }) => {
             {selectedStatement.limited && (
               <div style={{
                 margin: '8px 12px 0',
-                padding: '8px 10px',
-                border: '1px solid var(--warning)',
-                borderRadius: 6,
+                padding: '8px 12px',
+                border: '1px solid color-mix(in srgb, var(--warning) 35%, transparent)',
+                borderRadius: 11,
                 background: 'var(--warning-bg)',
                 color: 'var(--text-secondary)',
                 fontSize: 12,
@@ -459,7 +461,7 @@ export const ResultPanel: React.FC<Props> = ({ tabId }) => {
                 alignItems: 'center',
                 gap: 6,
               }}>
-                <WarningOutlined style={{ color: 'var(--warning)' }} />
+                <AlertTriangle size={14} strokeWidth={1.8} style={{ color: 'var(--warning)', flexShrink: 0 }} />
                 <span>未写 LIMIT，已自动限制为前 {selectedStatement.limitApplied || selectedStatement.rowCount} 行。需要全量结果时请在 SQL 中显式指定 LIMIT。</span>
               </div>
             )}
@@ -469,7 +471,7 @@ export const ResultPanel: React.FC<Props> = ({ tabId }) => {
                 <select
                   value={activeResultSetIndex}
                   onChange={(e) => setActiveResultSetIndex(Number(e.target.value))}
-                  style={{ minWidth: 150, padding: '4px 8px', background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border)', borderRadius: 6 }}
+                  style={{ minWidth: 150, padding: '4px 12px', background: 'var(--bg-inset)', color: 'var(--text-primary)', border: '1px solid transparent', borderRadius: 9999 }}
                 >
                   {selectedStatement.resultSets?.map((item, index) => (
                     <option key={index} value={index}>#{index + 1} ({item.rowCount} 行)</option>
@@ -492,9 +494,30 @@ export const ResultPanel: React.FC<Props> = ({ tabId }) => {
                 }}
               />
             </div>
-            <Space style={{ padding: '4px 8px' }}>
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              padding: '7px 14px',
+              borderTop: '1px solid var(--border-light)',
+              background: 'var(--bg-base)',
+            }}>
+              <span style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                padding: '2px 10px',
+                borderRadius: 9999,
+                background: selectedStatement.success ? 'var(--success-bg)' : 'var(--error-bg)',
+                color: selectedStatement.success ? 'var(--success)' : 'var(--error)',
+                fontSize: 11.5,
+                fontWeight: 500,
+              }}>
+                {selectedStatement.success ? <CheckCircle2 size={12} strokeWidth={2} /> : <XCircle size={12} strokeWidth={2} />}
+                {selectedStatement.success ? `执行成功 · ${selectedStatement.executionTime} ms` : '执行失败'}
+              </span>
               <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>
-                {getStatementMetricLabel(selectedStatement)} | {selectedStatement.executionTime}ms
+                {getStatementMetricLabel(selectedStatement)}
               </span>
               {exportMessage && (
                 <span
@@ -511,20 +534,22 @@ export const ResultPanel: React.FC<Props> = ({ tabId }) => {
                   {exportMessage.text}
                 </span>
               )}
-              <Dropdown
-                items={[
-                  { key: 'csv', label: 'CSV', disabled: Boolean(exportingFormat) },
-                  { key: 'json', label: 'JSON', disabled: Boolean(exportingFormat) },
-                  { key: 'sql', label: 'SQL INSERT', disabled: Boolean(exportingFormat) },
-                ]}
-                onSelect={handleExport}
-                trigger={['click']}
-              >
-                <Button size="small" loading={Boolean(exportingFormat)} disabled={Boolean(exportingFormat)}>
-                  {!exportingFormat && <DownloadOutlined />} {exportingFormat ? '导出中...' : '导出'}
-                </Button>
-              </Dropdown>
-            </Space>
+              <div style={{ marginLeft: 'auto' }}>
+                <Dropdown
+                  items={[
+                    { key: 'csv', label: 'CSV', disabled: Boolean(exportingFormat) },
+                    { key: 'json', label: 'JSON', disabled: Boolean(exportingFormat) },
+                    { key: 'sql', label: 'SQL INSERT', disabled: Boolean(exportingFormat) },
+                  ]}
+                  onSelect={handleExport}
+                  trigger={['click']}
+                >
+                  <Button size="small" variant="default" loading={Boolean(exportingFormat)} disabled={Boolean(exportingFormat)}>
+                    {!exportingFormat && <Download size={12.5} strokeWidth={1.75} />} {exportingFormat ? '导出中...' : '导出'}
+                  </Button>
+                </Dropdown>
+              </div>
+            </div>
           </div>
         ) : (
           <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 40 }}>
@@ -532,10 +557,10 @@ export const ResultPanel: React.FC<Props> = ({ tabId }) => {
               {hasMultipleStatements && (
                 <div style={{
                   marginBottom: 16,
-                  padding: '10px 14px',
-                  border: '1px solid var(--border)',
-                  borderRadius: 8,
-                  background: 'var(--bg-hover)',
+                  padding: '12px 16px',
+                  border: '1px solid var(--border-light)',
+                  borderRadius: 14,
+                  background: 'var(--bg-inset)',
                   fontSize: 13,
                   color: 'var(--text-secondary)',
                 }}>
@@ -563,7 +588,7 @@ export const ResultPanel: React.FC<Props> = ({ tabId }) => {
                     <select
                       value={selectedStatement.index}
                       onChange={(e) => setActiveStatementIndex(Math.max(0, statementResults.findIndex((item) => item.index === Number(e.target.value))))}
-                      style={{ minWidth: 220, padding: '4px 8px', background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border)', borderRadius: 6 }}
+                      style={{ minWidth: 220, padding: '4px 12px', background: 'var(--bg-inset)', color: 'var(--text-primary)', border: '1px solid transparent', borderRadius: 9999 }}
                     >
                       {statementResults.map((item) => (
                         <option key={item.index} value={item.index}>
@@ -602,11 +627,11 @@ export const ResultPanel: React.FC<Props> = ({ tabId }) => {
                     setActiveKey('results')
                   }}
                   style={{
-                    padding: 10,
-                    border: '1px solid var(--border)',
-                    borderRadius: 8,
+                    padding: 12,
+                    border: '1px solid var(--border-light)',
+                    borderRadius: 12,
                     cursor: 'pointer',
-                    background: idx === activeStatementIndex ? 'var(--bg-hover)' : 'var(--bg-surface)',
+                    background: idx === activeStatementIndex ? 'var(--accent-bg)' : 'var(--bg-surface)',
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>

@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { Card, Row, Col, Button, Table, Tag, Space, Empty } from '../../components/ui'
-import { ImportOutlined, ExportOutlined, HistoryOutlined } from '@ant-design/icons'
+import { Download, Upload, History } from 'lucide-react'
 import ImportWizard from './ImportWizard'
 import ExportWizard from './ExportWizard'
 
@@ -30,7 +30,7 @@ const ImportExport: React.FC = () => {
     <div style={{ padding: 16, height: '100%', overflow: 'auto' }}>
       <div className="action-cards">
         <button type="button" className="action-card" onClick={() => setShowImport(true)}>
-          <span className="action-card-icon"><ImportOutlined /></span>
+          <span className="action-card-icon"><Download size={18} strokeWidth={1.75} /></span>
           <span className="action-card-text">
             <span className="action-card-title">导入数据</span>
             <span className="action-card-desc">从 CSV、Excel 或 SQL 文件导入到数据表</span>
@@ -38,7 +38,7 @@ const ImportExport: React.FC = () => {
           <span className="action-card-go">开始导入 →</span>
         </button>
         <button type="button" className="action-card action-card-success" onClick={() => setShowExport(true)}>
-          <span className="action-card-icon"><ExportOutlined /></span>
+          <span className="action-card-icon"><Upload size={18} strokeWidth={1.75} /></span>
           <span className="action-card-text">
             <span className="action-card-title">导出数据</span>
             <span className="action-card-desc">导出为 CSV、JSON、SQL 或 Excel 文件</span>
@@ -47,7 +47,7 @@ const ImportExport: React.FC = () => {
         </button>
       </div>
 
-      <Card title={<span><HistoryOutlined /> 最近操作</span>} size="small">
+      <Card title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><History size={14} strokeWidth={1.75} /> 最近操作</span>} size="small">
         {history.length > 0 ? (
           <Table dataSource={history} columns={historyColumns} rowKey="id" size="small" />
         ) : (

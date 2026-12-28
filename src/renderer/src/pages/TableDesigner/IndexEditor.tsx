@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { Button, Modal, Input, Select, Popconfirm } from '../../components/ui'
-import { PlusOutlined, EditOutlined, DeleteOutlined, NodeIndexOutlined, CloseOutlined } from '@ant-design/icons'
+import { Plus, Pencil, Trash2, ListTree, X } from 'lucide-react'
 import { FormField } from '../ConnectionManager/FormField'
 import type { IndexDesign, ColumnDesign } from '../../../../shared/types/table-design'
 
@@ -74,7 +74,7 @@ export const IndexEditor: React.FC<Props> = ({ indexes, columns, onChange }) => 
   return (
     <div className="td-panel">
       <div className="td-toolbar">
-        <Button size="small" type="primary" icon={<PlusOutlined />} onClick={openNew} disabled={!columns.length}>添加索引</Button>
+        <Button size="small" type="primary" icon={<Plus size={13.5} strokeWidth={2} />} onClick={openNew} disabled={!columns.length}>添加索引</Button>
         <span className="td-toolbar-tip">{columns.length ? '主键在「字段」中设置；这里管理其余索引' : '请先添加字段'}</span>
       </div>
 
@@ -108,16 +108,16 @@ export const IndexEditor: React.FC<Props> = ({ indexes, columns, onChange }) => 
               {idx.comment && <div className="td-card-desc">{idx.comment}</div>}
             </div>
             <div className="td-card-actions">
-              <Button size="small" variant="text" icon={<EditOutlined />} onClick={() => openEdit(i)} />
+              <Button size="small" variant="text" icon={<Pencil size={13} strokeWidth={1.75} />} onClick={() => openEdit(i)} />
               <Popconfirm title={`删除索引 ${idx.name}？`} onConfirm={() => remove(i)}>
-                <Button size="small" variant="text" className="danger-text-btn" icon={<DeleteOutlined />} />
+                <Button size="small" variant="text" className="danger-text-btn" icon={<Trash2 size={13} strokeWidth={1.75} />} />
               </Popconfirm>
             </div>
           </div>
         ))}
         {indexes.length === 0 && (
           <div className="td-empty td-empty-sm">
-            <NodeIndexOutlined className="td-empty-icon" />
+            <ListTree size={28} strokeWidth={1.5} className="td-empty-icon" />
             <div className="td-empty-title">暂无其他索引</div>
             <div className="td-empty-desc">为常用于查询条件、排序或关联的字段建立索引可以加快查询</div>
           </div>
@@ -158,7 +158,7 @@ export const IndexEditor: React.FC<Props> = ({ indexes, columns, onChange }) => 
                       onChange={(e) => { const v = e.target.value.replace(/\D/g, ''); setColumns(form.columns.map((x, j) => (j === k ? { ...x, length: v ? Number(v) : undefined } : x))) }} />
                     <Select size="small" style={{ width: 84 }} value={c.order} options={[{ value: 'ASC', label: 'ASC' }, { value: 'DESC', label: 'DESC' }]}
                       onChange={(v) => setColumns(form.columns.map((x, j) => (j === k ? { ...x, order: v as 'ASC' | 'DESC' } : x)))} />
-                    <button type="button" className="td-order-remove" title="移除" onClick={() => toggleColumn(c.name)}><CloseOutlined /></button>
+                    <button type="button" className="td-order-remove" title="移除" onClick={() => toggleColumn(c.name)}><X size={12.5} strokeWidth={1.8} /></button>
                   </div>
                 ))}
               </div>

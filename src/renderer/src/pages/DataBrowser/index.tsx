@@ -78,13 +78,13 @@ const DataBrowser: React.FC<Props> = ({ tabId }) => {
         </div>
         <div className="db-header-actions">
           <Tooltip title="刷新" placement="bottom">
-            <Button size="small" variant="text" icon={<RefreshCw size={13} strokeWidth={1.7} />} onClick={refresh} />
+            <Button size="small" variant="text" className="db-icon-btn" icon={<RefreshCw size={13.5} strokeWidth={1.75} />} onClick={refresh} />
           </Tooltip>
           <Tooltip title="新建查询" placement="bottom">
-            <Button size="small" variant="text" icon={<Terminal size={13.5} strokeWidth={1.7} />} onClick={() => addQueryTab(tab.connectionId, tab.database, `SELECT * FROM \`${tab.table.replace(/`/g, '``')}\` LIMIT 100;`)} />
+            <Button size="small" variant="text" className="db-icon-btn" icon={<Terminal size={13.5} strokeWidth={1.75} />} onClick={() => addQueryTab(tab.connectionId, tab.database, `SELECT * FROM \`${tab.table.replace(/`/g, '``')}\` LIMIT 100;`)} />
           </Tooltip>
           {info?.type !== 'VIEW' && (
-            <Button size="small" icon={<SlidersHorizontal size={13} strokeWidth={1.7} />} onClick={() => addDesignTab(tab.connectionId, tab.database, tab.table)}>设计表</Button>
+            <Button size="small" className="db-design-btn" icon={<SlidersHorizontal size={13} strokeWidth={1.75} />} onClick={() => addDesignTab(tab.connectionId, tab.database, tab.table)}>设计表</Button>
           )}
         </div>
       </div>

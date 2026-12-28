@@ -17,17 +17,21 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 12px 20px;
-  border-bottom: 1px solid var(--border-light);
+  padding: 14px 20px 10px;
+  border-bottom: none;
   background: var(--bg-base);
   flex-shrink: 0;
   animation: rise-in var(--dur-slow) var(--ease-out) backwards;
 }
 
 .db-header-icon {
-  width: 34px;
-  height: 34px;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
   font-size: 16px;
+  background: var(--accent-bg);
+  color: var(--accent);
+  border: none;
 }
 
 .db-header-main {
@@ -35,13 +39,13 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
 }
 
 .db-header-title {
   display: flex;
-  align-items: baseline;
-  gap: 10px;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -51,7 +55,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 14.5px;
+  font-size: 16px;
   font-weight: 600;
   font-family: var(--font-mono);
   letter-spacing: -0.02em;
@@ -63,7 +67,11 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12px;
+  padding: 2px 9px;
+  border-radius: 9999px;
+  background: var(--bg-inset);
+  font-size: 11.5px;
+  font-weight: 500;
   color: var(--text-secondary);
 }
 
@@ -78,8 +86,8 @@
 
 .db-segmented {
   display: inline-flex;
-  padding: 2px;
-  border-radius: 8px;
+  padding: 3px;
+  border-radius: 9999px;
   background: var(--bg-inset);
   flex-shrink: 0;
 }
@@ -87,13 +95,14 @@
 .db-segmented button {
   min-width: 56px;
   height: 26px;
-  padding: 0 12px;
+  padding: 0 14px;
   border: none;
-  border-radius: 6px;
+  border-radius: 9999px;
   background: transparent;
   color: var(--text-secondary);
   font: inherit;
   font-size: 12px;
+  font-weight: 500;
   cursor: pointer;
   transition: color var(--transition), background var(--transition), box-shadow var(--transition);
 }
@@ -105,15 +114,43 @@
 .db-segmented button.active {
   color: var(--text-primary);
   font-weight: 600;
-  background: var(--bg-base);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 0 0 1px var(--border-light);
+  background: var(--bg-surface);
+  box-shadow: var(--pill-shadow);
 }
 
 .db-header-actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   flex-shrink: 0;
+}
+
+.ui-btn.db-icon-btn {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 9999px;
+  background: var(--bg-inset);
+  color: var(--text-secondary);
+  border-color: transparent;
+}
+
+.ui-btn.db-icon-btn:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.ui-btn.db-design-btn {
+  background: var(--accent-bg);
+  color: var(--accent);
+  border-color: transparent;
+  font-weight: 500;
+}
+
+.ui-btn.db-design-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+  border-color: transparent;
 }
 
 .db-body {
@@ -142,43 +179,93 @@
 .db-toolbar {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 6px 20px;
+  gap: 6px;
+  padding: 4px 20px 10px;
   border-bottom: 1px solid var(--border-light);
   background: var(--bg-base);
   flex-shrink: 0;
 }
 
 .db-checkbox {
-  width: 14px;
-  height: 14px;
-  accent-color: var(--accent-solid);
+  position: relative;
+  appearance: none;
+  -webkit-appearance: none;
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  border-radius: 50%;
+  border: 1.5px solid var(--border);
+  background: var(--bg-surface);
   cursor: pointer;
   vertical-align: middle;
+  transition: background-color var(--transition), border-color var(--transition), transform var(--dur-fast) var(--ease-spring), box-shadow var(--transition);
+}
+
+.db-checkbox:hover {
+  border-color: var(--accent);
+}
+
+.db-checkbox:checked {
+  background: var(--accent-solid);
+  border-color: var(--accent-solid);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--accent) 32%, transparent);
+}
+
+.db-checkbox:checked::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 8px;
+  height: 4.5px;
+  border-left: 1.8px solid var(--accent-fg);
+  border-bottom: 1.8px solid var(--accent-fg);
+  transform: translate(-50%, -62%) rotate(-45deg);
+}
+
+.db-checkbox:indeterminate {
+  background: var(--accent-solid);
+  border-color: var(--accent-solid);
+}
+
+.db-checkbox:indeterminate::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 8px;
+  height: 1.8px;
+  border-radius: 1px;
+  background: var(--accent-fg);
+  transform: translate(-50%, -50%);
+}
+
+.db-checkbox:active {
+  transform: scale(0.9);
 }
 
 .db-toolbar-sep {
   width: 1px;
-  height: 15px;
-  margin: 0 4px;
+  height: 16px;
+  margin: 0 2px;
   background: var(--border-light);
 }
 
 .ui-btn.db-btn-active {
-  color: var(--text-primary);
-  border-color: var(--border);
-  background: var(--bg-active);
+  color: var(--accent);
+  border-color: transparent;
+  background: var(--accent-bg);
 }
 
 .db-search {
   display: flex;
   align-items: center;
   gap: 6px;
-  width: 210px;
-  height: 28px;
-  padding: 0 6px 0 10px;
+  width: 215px;
+  height: 30px;
+  padding: 0 8px 0 12px;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: 9999px;
   background: var(--bg-inset);
   color: var(--text-muted);
   font-size: 12px;
@@ -186,14 +273,14 @@
 }
 
 .db-search:focus-within {
-  width: 260px;
-  background: var(--bg-base);
-  border-color: var(--border);
-  box-shadow: 0 0 0 3px var(--accent-ring);
+  width: 264px;
+  background: var(--bg-surface);
+  border-color: var(--border-focus);
+  box-shadow: var(--focus-ring);
 }
 
 .db-search.active {
-  border-color: var(--border);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
   color: var(--text-primary);
 }
 
@@ -218,7 +305,7 @@
   width: 18px;
   height: 18px;
   border: none;
-  border-radius: 4px;
+  border-radius: 9999px;
   background: transparent;
   color: var(--text-muted);
   font-size: 10px;
@@ -236,13 +323,13 @@
   align-items: center;
   gap: 5px;
   max-width: 420px;
-  height: 24px;
-  padding: 0 4px 0 9px;
-  border: 1px solid var(--border-light);
-  border-radius: 12px;
+  height: 26px;
+  padding: 0 5px 0 11px;
+  border: 1px solid transparent;
+  border-radius: 9999px;
   font-size: 12px;
-  color: var(--text-primary);
-  background: var(--bg-inset);
+  color: var(--accent);
+  background: var(--accent-bg);
   animation: pop-in var(--dur-base) var(--ease-spring);
 }
 
@@ -337,21 +424,22 @@ button.db-chip-label:hover {
   border-radius: 0;
 }
 
-/* floating action bar */
+/* floating action bar (iOS Liquid Glass Capsule) */
 .db-actionbar {
   position: absolute;
   left: 50%;
-  bottom: 14px;
+  bottom: 16px;
   z-index: 5;
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 7px 5px 14px;
+  padding: 6px 10px 6px 16px;
   border: 1px solid var(--border);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--bg-elevated) 92%, transparent);
-  backdrop-filter: blur(10px);
-  box-shadow: var(--shadow);
+  border-radius: 9999px;
+  background: var(--bg-elevated);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  box-shadow: var(--glass-dock-shadow);
   font-size: 12px;
   color: var(--text-secondary);
   white-space: nowrap;
@@ -390,10 +478,10 @@ button.db-chip-label:hover {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   border: none;
-  border-radius: 6px;
+  border-radius: 9999px;
   background: transparent;
   color: var(--text-muted);
   font-size: 10px;
@@ -411,7 +499,7 @@ button.db-chip-label:hover {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  height: 38px;
+  height: 42px;
   padding: 0 20px;
   border-top: 1px solid var(--border-light);
   background: var(--bg-base);
@@ -449,8 +537,22 @@ button.db-chip-label:hover {
 .db-footer-pager {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   flex-shrink: 0;
+}
+
+.ui-btn.db-pager-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 9999px;
+  background: var(--bg-inset);
+  color: var(--text-secondary);
+}
+
+.ui-btn.db-pager-btn:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--text-primary);
 }
 
 .db-footer-page {
@@ -462,22 +564,23 @@ button.db-chip-label:hover {
 }
 
 .db-page-input {
-  width: 46px;
-  height: 24px;
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  background: var(--bg-surface);
+  width: 48px;
+  height: 26px;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  background: var(--bg-inset);
   color: var(--text-primary);
   font: inherit;
   font-weight: 600;
   text-align: center;
   outline: none;
-  transition: border-color var(--transition), box-shadow var(--transition);
+  transition: border-color var(--transition), box-shadow var(--transition), background-color var(--transition);
 }
 
 .db-page-input:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-ring);
+  background: var(--bg-surface);
+  border-color: var(--border-focus);
+  box-shadow: var(--focus-ring);
 }
 
 /* column picker */
@@ -491,9 +594,11 @@ button.db-chip-label:hover {
   left: 0;
   z-index: 50;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 14px;
   background: var(--bg-elevated);
-  box-shadow: var(--shadow-lg);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  box-shadow: var(--shadow);
   transform-origin: top left;
   animation: menu-in var(--dur-base) var(--ease-out);
 }
@@ -508,14 +613,14 @@ button.db-chip-label:hover {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 8px;
+  padding: 10px;
   border-bottom: 1px solid var(--border-light);
 }
 
 .db-colpicker-list {
   max-height: 320px;
   overflow: auto;
-  padding: 4px;
+  padding: 5px;
 }
 
 .db-colpicker-item {
@@ -523,8 +628,8 @@ button.db-chip-label:hover {
   align-items: center;
   gap: 8px;
   min-width: 0;
-  padding: 5px 8px;
-  border-radius: 6px;
+  padding: 6px 9px;
+  border-radius: 9px;
   font-size: 12px;
   cursor: pointer;
   transition: background var(--transition);
@@ -615,21 +720,22 @@ button.db-chip-label:hover {
   flex: 1;
   width: 100%;
   min-width: 0;
-  height: 26px;
-  padding: 0 9px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  height: 28px;
+  padding: 0 11px;
+  border: 1px solid transparent;
+  border-radius: 9999px;
   background: var(--bg-inset);
   color: var(--text-primary);
   font: inherit;
   font-size: 12px;
   outline: none;
-  transition: border-color var(--transition), box-shadow var(--transition);
+  transition: border-color var(--transition), box-shadow var(--transition), background-color var(--transition);
 }
 
 .db-detail-search-input:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-ring);
+  background: var(--bg-surface);
+  border-color: var(--border-focus);
+  box-shadow: var(--focus-ring);
 }
 
 .db-detail-readonly {
@@ -713,9 +819,9 @@ button.db-chip-label:hover {
 
 .db-field-null {
   flex-shrink: 0;
-  padding: 0 6px;
+  padding: 0 7px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: 9999px;
   background: transparent;
   color: var(--text-muted);
   font-size: 10px;
@@ -732,7 +838,7 @@ button.db-chip-label:hover {
 
 .db-field-null.active {
   color: var(--accent);
-  border-color: var(--accent);
+  border-color: transparent;
   background: var(--accent-bg);
 }
 
@@ -744,10 +850,10 @@ button.db-chip-label:hover {
 
 .db-field-input {
   width: 100%;
-  min-height: 28px;
-  padding: 4px 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  min-height: 30px;
+  padding: 5px 10px;
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
   background: var(--bg-surface);
   color: var(--text-primary);
   font: inherit;
@@ -758,8 +864,8 @@ button.db-chip-label:hover {
 }
 
 .db-field-input:focus:not(:disabled) {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-ring);
+  border-color: var(--border-focus);
+  box-shadow: var(--focus-ring);
 }
 
 .db-field-input:disabled {
@@ -783,13 +889,13 @@ button.db-chip-label:hover {
   max-height: 320px;
   margin: 0;
   overflow: auto;
-  padding: 12px 14px;
+  padding: 14px 16px;
   border: 1px solid var(--border-light);
-  border-radius: 8px;
-  background: var(--bg-inset);
+  border-radius: 12px;
+  background: var(--bg-editor);
   font-size: 12.5px;
   line-height: 1.6;
-  font-family: Consolas, Monaco, monospace;
+  font-family: var(--font-mono);
   color: var(--text-primary);
   white-space: pre-wrap;
   word-break: break-all;
@@ -850,7 +956,7 @@ button.db-chip-label:hover {
   font-weight: 600;
 }
 
-/* ===== Filter bar ===== */
+/* ===== Filter bar (iOS Capsule Filter Bar) ===== */
 .fb-bar {
   position: relative;
   display: flex;
@@ -858,7 +964,7 @@ button.db-chip-label:hover {
   flex-wrap: wrap;
   gap: 6px;
   min-height: 40px;
-  padding: 6px 20px;
+  padding: 6px 20px 8px;
   border-bottom: 1px solid var(--border-light);
   background: var(--bg-base);
   flex-shrink: 0;
@@ -869,8 +975,8 @@ button.db-chip-label:hover {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   font-size: 12px;
   color: var(--text-muted);
   transition: color var(--transition);
@@ -884,21 +990,21 @@ button.db-chip-label:hover {
   display: inline-flex;
   align-items: center;
   max-width: 360px;
-  height: 26px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
+  height: 27px;
+  border: 1px solid transparent;
+  border-radius: 9999px;
   background: var(--bg-inset);
   animation: pop-in var(--dur-base) var(--ease-spring);
-  transition: border-color var(--transition), box-shadow var(--transition);
+  transition: border-color var(--transition), box-shadow var(--transition), background-color var(--transition);
 }
 
 .fb-tag:hover,
 .fb-tag.editing {
-  border-color: var(--accent);
+  border-color: var(--border-focus);
 }
 
 .fb-tag.editing {
-  box-shadow: 0 0 0 3px var(--accent-ring);
+  box-shadow: var(--focus-ring);
 }
 
 .fb-tag-body {
@@ -907,7 +1013,7 @@ button.db-chip-label:hover {
   gap: 5px;
   min-width: 0;
   height: 100%;
-  padding: 0 4px 0 9px;
+  padding: 0 5px 0 11px;
   border: none;
   background: transparent;
   color: var(--text-primary);
@@ -921,12 +1027,12 @@ button.db-chip-label:hover {
 
 span.fb-tag-body {
   cursor: default;
-  font-family: Consolas, Monaco, monospace;
+  font-family: var(--font-mono);
 }
 
 .fb-tag-col {
   font-weight: 600;
-  font-family: Consolas, Monaco, monospace;
+  font-family: var(--font-mono);
 }
 
 .fb-tag-op {
@@ -937,7 +1043,7 @@ span.fb-tag-body {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-family: Consolas, Monaco, monospace;
+  font-family: var(--font-mono);
   color: var(--text-secondary);
 }
 
@@ -947,10 +1053,10 @@ span.fb-tag-body {
   justify-content: center;
   width: 20px;
   height: 20px;
-  margin-right: 3px;
+  margin-right: 4px;
   flex-shrink: 0;
   border: none;
-  border-radius: 5px;
+  border-radius: 50%;
   background: transparent;
   color: var(--text-muted);
   font-size: 9px;
@@ -964,10 +1070,10 @@ span.fb-tag-body {
 }
 
 .fb-join {
-  height: 20px;
-  padding: 0 6px;
+  height: 22px;
+  padding: 0 8px;
   border: 1px dashed var(--border);
-  border-radius: 5px;
+  border-radius: 9999px;
   background: transparent;
   color: var(--text-secondary);
   font: inherit;
@@ -985,10 +1091,10 @@ span.fb-tag-body {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 26px;
-  padding: 0 10px;
+  height: 27px;
+  padding: 0 12px;
   border: 1px dashed var(--border);
-  border-radius: 7px;
+  border-radius: 9999px;
   background: transparent;
   color: var(--text-secondary);
   font: inherit;
@@ -1013,27 +1119,28 @@ span.fb-tag-body {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 26px;
-  padding: 0 9px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: var(--bg-surface);
-  color: var(--text-muted);
+  height: 27px;
+  padding: 0 11px;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  background: var(--bg-inset);
+  color: var(--text-secondary);
   font: inherit;
   font-size: 11px;
-  font-family: Consolas, Monaco, monospace;
+  font-weight: 500;
+  font-family: var(--font-mono);
   cursor: pointer;
   transition: color var(--transition), border-color var(--transition), background var(--transition);
 }
 
 .fb-mode:hover {
   color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: var(--bg-hover);
 }
 
 .fb-mode.active {
   color: var(--accent);
-  border-color: var(--accent);
+  border-color: transparent;
   background: var(--accent-bg);
 }
 
@@ -1043,9 +1150,11 @@ span.fb-tag-body {
   top: calc(100% - 2px);
   width: 360px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 14px;
   background: var(--bg-elevated);
-  box-shadow: var(--shadow-lg);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  box-shadow: var(--shadow);
   transform-origin: top left;
   animation: menu-in var(--dur-base) var(--ease-out);
   overflow: hidden;
@@ -1176,11 +1285,11 @@ span.fb-tag-body {
 
 .fb-pop-ops button {
   min-width: 34px;
-  height: 24px;
-  padding: 0 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg-surface);
+  height: 25px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  background: var(--bg-inset);
   color: var(--text-secondary);
   font: inherit;
   font-size: 12px;
@@ -1190,12 +1299,12 @@ span.fb-tag-body {
 
 .fb-pop-ops button:hover {
   color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: var(--bg-hover);
 }
 
 .fb-pop-ops button.active {
   color: var(--accent);
-  border-color: var(--accent);
+  border-color: transparent;
   background: var(--accent-bg);
   font-weight: 600;
 }
@@ -1210,22 +1319,23 @@ span.fb-tag-body {
 .fb-pop-input {
   flex: 1;
   min-width: 0;
-  height: 30px;
-  padding: 0 10px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: var(--bg-surface);
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--bg-inset);
   color: var(--text-primary);
   font: inherit;
   font-size: 13px;
-  font-family: Consolas, Monaco, monospace;
+  font-family: var(--font-mono);
   outline: none;
-  transition: border-color var(--transition), box-shadow var(--transition);
+  transition: border-color var(--transition), box-shadow var(--transition), background-color var(--transition);
 }
 
 .fb-pop-input:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-ring);
+  background: var(--bg-surface);
+  border-color: var(--border-focus);
+  box-shadow: var(--focus-ring);
 }
 
 .fb-pop-tilde {
@@ -1253,17 +1363,18 @@ span.fb-tag-body {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 28px;
-  padding: 0 4px 0 10px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: var(--bg-surface);
-  transition: border-color var(--transition), box-shadow var(--transition);
+  height: 30px;
+  padding: 0 6px 0 12px;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  background: var(--bg-inset);
+  transition: border-color var(--transition), box-shadow var(--transition), background-color var(--transition);
 }
 
 .fb-where:focus-within {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-ring);
+  background: var(--bg-surface);
+  border-color: var(--border-focus);
+  box-shadow: var(--focus-ring);
 }
 
 .fb-where.dirty {
@@ -1273,7 +1384,7 @@ span.fb-tag-body {
 .fb-where-kw {
   font-size: 11px;
   font-weight: 700;
-  font-family: Consolas, Monaco, monospace;
+  font-family: var(--font-mono);
   color: var(--accent);
 }
 
@@ -1286,7 +1397,7 @@ span.fb-tag-body {
   background: transparent;
   color: var(--text-primary);
   font-size: 12.5px;
-  font-family: Consolas, Monaco, monospace;
+  font-family: var(--font-mono);
 }
 
 .fb-where-hint {
@@ -1297,15 +1408,17 @@ span.fb-tag-body {
 
 .fb-suggest {
   position: absolute;
-  top: calc(100% + 4px);
+  top: calc(100% + 6px);
   left: 52px;
   z-index: 30;
   width: 300px;
-  padding: 4px;
+  padding: 5px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 12px;
   background: var(--bg-elevated);
-  box-shadow: var(--shadow-lg);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  box-shadow: var(--shadow);
   animation: menu-in var(--dur-fast) var(--ease-out);
 }
 
@@ -1315,9 +1428,9 @@ span.fb-tag-body {
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
-  padding: 2px 3px;
+  padding: 2px 5px;
   border: 1px dashed color-mix(in srgb, var(--accent) 40%, var(--border));
-  border-radius: 9px;
+  border-radius: 14px;
   background: color-mix(in srgb, var(--accent) 4%, transparent);
   animation: pop-in var(--dur-base) var(--ease-spring);
 }
@@ -1385,15 +1498,15 @@ span.fb-tag-body {
 .fb-pop-join-seg {
   display: inline-flex;
   padding: 2px;
-  border-radius: 7px;
+  border-radius: 9999px;
   background: var(--bg-hover);
 }
 
 .fb-pop-join-seg button {
-  min-width: 34px;
+  min-width: 36px;
   height: 22px;
   border: none;
-  border-radius: 5px;
+  border-radius: 9999px;
   background: transparent;
   color: var(--text-secondary);
   font: inherit;
@@ -1406,7 +1519,7 @@ span.fb-tag-body {
   color: var(--accent);
   font-weight: 600;
   background: var(--bg-surface);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--pill-shadow);
 }
 
 .fb-pop-join-seg button.or.active {

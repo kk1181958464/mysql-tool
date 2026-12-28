@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react'
 import { Card, Table, Button, Tag, Space, Empty } from '../../components/ui'
-import { PlusOutlined, HistoryOutlined, RollbackOutlined } from '@ant-design/icons'
+import { Plus, History, RotateCcw } from 'lucide-react'
 import type { BackupRecord } from '../../../../shared/types/table-design'
 import { useConnectionStore } from '../../stores/connection.store'
 import { api } from '../../utils/ipc'
@@ -58,7 +58,7 @@ const Backup: React.FC = () => {
     { title: '状态', dataIndex: 'status', key: 'status', width: 80, render: (v: string) => <Tag type={v === 'completed' ? 'success' : v === 'running' ? 'primary' : 'error'}>{BACKUP_STATUS_LABEL[v] ?? v}</Tag> },
     { title: '时间', dataIndex: 'createdAt', key: 'createdAt', width: 170, render: (v: string) => formatTime(v) },
     { title: '操作', key: 'action', width: 120, render: (_: any, r: BackupRecord) => (
-      <Space><Button size="small" icon={<RollbackOutlined />} onClick={() => setView('restore')}>恢复</Button></Space>
+      <Space><Button size="small" icon={<RotateCcw size={12.5} strokeWidth={1.75} />} onClick={() => setView('restore')}>恢复</Button></Space>
     )},
   ]
 
@@ -66,12 +66,12 @@ const Backup: React.FC = () => {
     <div style={{ padding: 16, height: '100%', overflow: 'auto' }}>
       {loadError && <ErrorNotice error={loadError} fallbackTitle="加载失败" onRetry={load} onClose={() => setLoadError(null)} style={{ marginBottom: 12 }} />}
       <Space style={{ marginBottom: 16 }}>
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => setView('backup')}>创建备份</Button>
-        <Button icon={<RollbackOutlined />} onClick={() => setView('restore')}>恢复</Button>
-        <Button icon={<HistoryOutlined />} onClick={() => setView('schedule')}>定时备份</Button>
+        <Button type="primary" icon={<Plus size={13.5} strokeWidth={2} />} onClick={() => setView('backup')}>创建备份</Button>
+        <Button icon={<RotateCcw size={13} strokeWidth={1.75} />} onClick={() => setView('restore')}>恢复</Button>
+        <Button icon={<History size={13} strokeWidth={1.75} />} onClick={() => setView('schedule')}>定时备份</Button>
       </Space>
 
-      <Card title={<span><HistoryOutlined /> 备份历史</span>} size="small">
+      <Card title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><History size={14} strokeWidth={1.75} /> 备份历史</span>} size="small">
         {records.length > 0 ? (
           <Table dataSource={records} columns={columns} rowKey="id" size="small" loading={loading} />
         ) : (

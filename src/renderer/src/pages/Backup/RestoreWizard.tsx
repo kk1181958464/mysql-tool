@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { Button, Card, Select, Switch, Alert, Space, Table, Input } from '../../components/ui'
-import { ArrowLeftOutlined } from '@ant-design/icons'
+import { ArrowLeft } from 'lucide-react'
 import type { BackupRecord } from '../../../../shared/types/table-design'
 import { useConnectionStore } from '../../stores/connection.store'
 import { useDatabaseStore } from '../../stores/database.store'
@@ -115,8 +115,8 @@ const RestoreWizard: React.FC<Props> = ({ onBack, records }) => {
           <div style={{ padding: 24 }}>
             {!result ? (
               <>
-                <div style={{ width: '100%', height: 8, background: 'var(--bg-hover)', borderRadius: 4, marginBottom: 16 }}>
-                  <div style={{ width: `${progress}%`, height: '100%', background: 'var(--accent)', borderRadius: 4, transition: 'width 0.3s' }} />
+                <div style={{ width: '100%', height: 7, background: 'var(--bg-inset)', borderRadius: 9999, overflow: 'hidden', marginBottom: 16 }}>
+                  <div style={{ width: `${progress}%`, height: '100%', background: 'var(--accent)', borderRadius: 9999, transition: 'width 0.3s' }} />
                 </div>
                 <Button type="primary" size="large" loading={loading} onClick={execute}>开始恢复</Button>
               </>
@@ -124,7 +124,7 @@ const RestoreWizard: React.FC<Props> = ({ onBack, records }) => {
               result.success ? <Alert type="success" message="恢复完成" description={result.message} /> : <ErrorNotice error={result.message} fallbackTitle="恢复失败" />
             )}
             {logs.length > 0 && (
-              <pre style={{ marginTop: 12, maxHeight: 200, overflow: 'auto', background: 'var(--bg-hover)', padding: 8, borderRadius: 6, fontSize: 12 }}>{logs.join('\n')}</pre>
+              <pre style={{ marginTop: 12, maxHeight: 200, overflow: 'auto', background: 'var(--bg-editor)', border: '1px solid var(--border-light)', padding: 12, borderRadius: 12, fontSize: 12, fontFamily: 'var(--font-mono)' }}>{logs.join('\n')}</pre>
             )}
           </div>
         )
@@ -138,7 +138,7 @@ const RestoreWizard: React.FC<Props> = ({ onBack, records }) => {
         目标连接 <strong>{connectionName || '未选择'}</strong>
         {switched && <span>· 侧栏已切换，本向导仍作用于该连接</span>}
       </div>
-      <Button icon={<ArrowLeftOutlined />} onClick={onBack} style={{ marginBottom: 16 }}>返回</Button>
+      <Button icon={<ArrowLeft size={13.5} strokeWidth={1.8} />} onClick={onBack} style={{ marginBottom: 16 }}>返回</Button>
       <div style={{ display: 'flex', marginBottom: 24 }}>
         {stepTitles.map((t, i) => (
           <div key={i} style={{ flex: 1, textAlign: 'center' }}>

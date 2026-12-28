@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { Button, Card, Select, Switch, Alert, Space, Checkbox } from '../../components/ui'
-import { ArrowLeftOutlined } from '@ant-design/icons'
+import { ArrowLeft } from 'lucide-react'
 import { useConnectionStore } from '../../stores/connection.store'
 import { useDatabaseStore } from '../../stores/database.store'
 import { api } from '../../utils/ipc'
@@ -90,8 +90,8 @@ const BackupWizard: React.FC<Props> = ({ onBack }) => {
           <div style={{ textAlign: 'center', padding: 24 }}>
             {!result ? (
               <>
-                <div style={{ width: '100%', height: 8, background: 'var(--bg-hover)', borderRadius: 4, marginBottom: 16 }}>
-                  <div style={{ width: `${progress}%`, height: '100%', background: 'var(--accent)', borderRadius: 4, transition: 'width 0.3s' }} />
+                <div style={{ width: '100%', height: 7, background: 'var(--bg-inset)', borderRadius: 9999, overflow: 'hidden', marginBottom: 16 }}>
+                  <div style={{ width: `${progress}%`, height: '100%', background: 'var(--accent)', borderRadius: 9999, transition: 'width 0.3s' }} />
                 </div>
                 <Button type="primary" size="large" loading={loading} onClick={execute}>开始备份</Button>
               </>
@@ -112,7 +112,7 @@ const BackupWizard: React.FC<Props> = ({ onBack }) => {
         目标连接 <strong>{connectionName || '未选择'}</strong>
         {switched && <span>· 侧栏已切换，本向导仍作用于该连接</span>}
       </div>
-      <Button icon={<ArrowLeftOutlined />} onClick={onBack} style={{ marginBottom: 16 }}>返回</Button>
+      <Button icon={<ArrowLeft size={13.5} strokeWidth={1.8} />} onClick={onBack} style={{ marginBottom: 16 }}>返回</Button>
       <div style={{ display: 'flex', marginBottom: 24 }}>
         {stepTitles.map((t, i) => (
           <div key={i} style={{ flex: 1, textAlign: 'center' }}>

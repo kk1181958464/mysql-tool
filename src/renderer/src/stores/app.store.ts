@@ -30,7 +30,7 @@ const resolveTheme = (mode: ThemeMode): ResolvedTheme =>
   mode === 'system' ? getSystemTheme() : mode
 
 const UI_THEME_VERSION_KEY = 'uiThemeVersion'
-const CURRENT_UI_THEME_VERSION = '2'
+const CURRENT_UI_THEME_VERSION = '3'
 if (localStorage.getItem(UI_THEME_VERSION_KEY) !== CURRENT_UI_THEME_VERSION) {
   localStorage.removeItem('accentColor')
   localStorage.setItem(UI_THEME_VERSION_KEY, CURRENT_UI_THEME_VERSION)

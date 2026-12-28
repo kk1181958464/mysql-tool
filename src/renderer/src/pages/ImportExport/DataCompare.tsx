@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { Card, Select, Button, Table, Tag, Space, Statistic, Row, Col, Alert, Empty } from '../../components/ui'
-import { SwapOutlined } from '@ant-design/icons'
+import { ArrowLeftRight } from 'lucide-react'
 import { useConnectionStore } from '../../stores/connection.store'
 import { useDatabaseStore } from '../../stores/database.store'
 import { api } from '../../utils/ipc'
@@ -109,7 +109,7 @@ const DataCompare: React.FC = () => {
         const isDiff = r.diffCols?.includes(c)
         if (r.status === 'only_a') return <span>{String(va ?? '')}</span>
         if (r.status === 'only_b') return <span>{String(vb ?? '')}</span>
-        return <span style={isDiff ? { background: 'var(--warning)', padding: '0 4px', borderRadius: 2 } : undefined}>{String(va ?? '')} {isDiff ? `→ ${String(vb ?? '')}` : ''}</span>
+        return <span style={isDiff ? { background: 'var(--warning-bg)', color: 'var(--warning)', padding: '1px 6px', borderRadius: 6, fontWeight: 500 } : undefined}>{String(va ?? '')} {isDiff ? `→ ${String(vb ?? '')}` : ''}</span>
       },
     })),
   ]
@@ -129,7 +129,7 @@ const DataCompare: React.FC = () => {
             </Card>
           </Col>
           <Col span={4} style={{ textAlign: 'center', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Button type="primary" icon={<SwapOutlined />} loading={loading} onClick={compare}>比较</Button>
+            <Button type="primary" icon={<ArrowLeftRight size={13.5} strokeWidth={1.8} />} loading={loading} onClick={compare}>比较</Button>
           </Col>
           <Col span={10}>
             <Card size="small" title="源 B">

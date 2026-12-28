@@ -1698,15 +1698,15 @@ export const TableData: React.FC<Props> = ({ tabId, connectionId, database, tabl
           <ColumnPicker columns={result.columns} comments={columnComments} visible={visibleColumnNames} onChange={setVisibleColumnNames} />
         )}
         <span className="db-toolbar-sep" />
-        <Button size="small" variant="text" icon={<Plus size={13.5} strokeWidth={1.7} />} disabled={newRows.length > 0} onClick={addEmptyRow}>新增</Button>
-        <Button size="small" variant="text" icon={<Download size={13} strokeWidth={1.7} />} disabled={newRows.length > 0} onClick={() => setExportOpen(true)}>导出</Button>
+        <Button size="small" variant="primary" icon={<Plus size={13.5} strokeWidth={2} />} disabled={newRows.length > 0} onClick={addEmptyRow}>新增</Button>
+        <Button size="small" variant="default" icon={<Download size={13} strokeWidth={1.75} />} disabled={newRows.length > 0} onClick={() => setExportOpen(true)}>导出</Button>
         <Tooltip title="查看当前页执行的 SQL" placement="bottom">
-          <Button size="small" variant="text" icon={<Code2 size={13.5} strokeWidth={1.7} />} disabled={!lastSql} onClick={() => setSqlOpen(true)}>SQL</Button>
+          <Button size="small" variant="default" icon={<Code2 size={13.5} strokeWidth={1.75} />} disabled={!lastSql} onClick={() => setSqlOpen(true)}>SQL</Button>
         </Tooltip>
         <div style={{ flex: 1 }} />
         <TableSearchBox value={search} onSearch={setSearch} onClear={clearSearch} />
         <Tooltip title={detailOpen ? '隐藏行详情' : '显示行详情'} placement="bottom">
-          <Button size="small" variant="text" icon={<PanelRight size={13.5} strokeWidth={1.7} />} className={detailOpen ? 'db-btn-active' : ''} onClick={() => setDetailOpen((v) => !v)}>详情</Button>
+          <Button size="small" variant="default" icon={<PanelRight size={13.5} strokeWidth={1.75} />} className={detailOpen ? 'db-btn-active' : ''} onClick={() => setDetailOpen((v) => !v)}>详情</Button>
         </Tooltip>
       </div>
 
@@ -1782,7 +1782,7 @@ export const TableData: React.FC<Props> = ({ tabId, connectionId, database, tabl
               if (isSelected && isNew) {
                 style = { background: 'color-mix(in srgb, var(--accent) 10%, var(--success-bg))' }
               } else if (isSelected) {
-                style = { background: 'color-mix(in srgb, var(--accent) 7%, transparent)' }
+                style = { background: 'var(--row-selected-bg)' }
               } else if (isNew) {
                 style = { background: 'var(--success-bg)', animation: 'row-insert var(--dur-slow) var(--ease-out)' }
               } else if (isDetail) {
@@ -1870,8 +1870,8 @@ export const TableData: React.FC<Props> = ({ tabId, connectionId, database, tabl
           {pendingPaginationHint && <span className="db-footer-hint">{pendingPaginationHint}</span>}
         </div>
         <div className="db-footer-pager">
-          <Select size="small" value={rowsPerPage} options={pageSizeOptions} onChange={(v) => setRowsPerPage(Number(v))} style={{ width: 104 }} />
-          <Button size="small" variant="text" icon={<ChevronLeft size={14} strokeWidth={1.7} />} disabled={loading || page <= 1} onClick={goPrev} />
+          <Select size="small" value={rowsPerPage} options={pageSizeOptions} onChange={(v) => setRowsPerPage(Number(v))} style={{ width: 108 }} />
+          <Button size="small" variant="text" className="db-pager-btn" icon={<ChevronLeft size={14} strokeWidth={1.8} />} disabled={loading || page <= 1} onClick={goPrev} />
           {isKeysetMode ? (
             <span className="db-footer-page">第 {page} 页</span>
           ) : (
@@ -1880,7 +1880,7 @@ export const TableData: React.FC<Props> = ({ tabId, connectionId, database, tabl
               {countSource === 'exact' && <span>/ {totalPages}</span>}
             </span>
           )}
-          <Button size="small" variant="text" icon={<ChevronRight size={14} strokeWidth={1.7} />} disabled={nextDisabled} onClick={goNext} />
+          <Button size="small" variant="text" className="db-pager-btn" icon={<ChevronRight size={14} strokeWidth={1.8} />} disabled={nextDisabled} onClick={goNext} />
         </div>
       </div>
 

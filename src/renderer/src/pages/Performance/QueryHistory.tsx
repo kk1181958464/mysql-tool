@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react'
 import { Table, Button, Modal, Space, Switch, Input, Tag } from '../../components/ui'
-import { ReloadOutlined, CopyOutlined } from '@ant-design/icons'
+import { RefreshCw, Copy } from 'lucide-react'
 import type { QueryHistoryItem } from '../../../../shared/types/query'
 import { useConnectionStore } from '../../stores/connection.store'
 import { useTabStore } from '../../stores/tab.store'
@@ -103,7 +103,7 @@ const QueryHistory: React.FC<Props> = ({ active = true }) => {
         <Switch checked={filters.slowOnly} onChange={(v) => setFilters((f) => ({ ...f, slowOnly: v }))} /> <span>慢查询</span>
         <Switch checked={filters.failedOnly} onChange={(v) => setFilters((f) => ({ ...f, failedOnly: v }))} /> <span>仅失败</span>
         <Switch checked={autoRefresh} onChange={setAutoRefresh} /> <span>自动刷新</span>
-        <Button onClick={() => loadHistory(page, 'manual')} disabled={!active}><ReloadOutlined /> 刷新</Button>
+        <Button onClick={() => loadHistory(page, 'manual')} disabled={!active}><RefreshCw size={13} strokeWidth={1.75} /> 刷新</Button>
       </Space>
 
       <Table
@@ -127,8 +127,8 @@ const QueryHistory: React.FC<Props> = ({ active = true }) => {
       />
 
       <Modal title="SQL 详情" open={!!selectedSql} onClose={() => setSelectedSql(null)} width={700}
-        footer={<Space><Button onClick={() => { window.api.clipboard.writeText(selectedSql ?? '') }}><CopyOutlined /> 复制</Button><Button type="primary" onClick={() => selectedSql && openInEditor(selectedSql)}>在编辑器中打开</Button></Space>}>
-        <pre style={{ maxHeight: 400, overflow: 'auto', background: 'var(--bg-hover)', padding: 12, borderRadius: 6, fontSize: 13 }}>{selectedSql}</pre>
+        footer={<Space><Button onClick={() => { window.api.clipboard.writeText(selectedSql ?? '') }}><Copy size={13} strokeWidth={1.75} /> 复制</Button><Button type="primary" onClick={() => selectedSql && openInEditor(selectedSql)}>在编辑器中打开</Button></Space>}>
+        <pre style={{ maxHeight: 400, overflow: 'auto', background: 'var(--bg-editor)', border: '1px solid var(--border-light)', padding: 14, borderRadius: 12, fontSize: 12.5, fontFamily: 'var(--font-mono)' }}>{selectedSql}</pre>
       </Modal>
     </div>
   )

@@ -42,9 +42,14 @@ export default function App() {
       el.setProperty('--accent', accentColor)
       el.setProperty('--accent-solid', accentColor)
       el.setProperty('--accent-fg', '#ffffff')
-      el.setProperty('--accent-hover', `color-mix(in srgb, ${accentColor} 86%, #000)`)
+      el.setProperty('--accent-hover', `color-mix(in srgb, ${accentColor} 88%, #000)`)
       el.setProperty('--accent-bg', `color-mix(in srgb, ${accentColor} 12%, transparent)`)
-      el.setProperty('--accent-ring', `color-mix(in srgb, ${accentColor} 26%, transparent)`)
+      el.setProperty('--accent-ring', `color-mix(in srgb, ${accentColor} 24%, transparent)`)
+      el.setProperty('--border-focus', accentColor)
+      el.setProperty('--focus-ring', `0 0 0 3px color-mix(in srgb, ${accentColor} 20%, transparent)`)
+      el.setProperty('--cell-selected-bg', `color-mix(in srgb, ${accentColor} 8%, transparent)`)
+      el.setProperty('--cell-selected-ring', `inset 0 0 0 1.5px color-mix(in srgb, ${accentColor} 78%, transparent)`)
+      el.setProperty('--row-selected-bg', `color-mix(in srgb, ${accentColor} 8%, transparent)`)
     } else {
       el.removeProperty('--accent')
       el.removeProperty('--accent-solid')
@@ -52,6 +57,11 @@ export default function App() {
       el.removeProperty('--accent-hover')
       el.removeProperty('--accent-bg')
       el.removeProperty('--accent-ring')
+      el.removeProperty('--border-focus')
+      el.removeProperty('--focus-ring')
+      el.removeProperty('--cell-selected-bg')
+      el.removeProperty('--cell-selected-ring')
+      el.removeProperty('--row-selected-bg')
     }
   }, [accentColor])
 

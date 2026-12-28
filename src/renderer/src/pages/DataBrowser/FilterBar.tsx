@@ -1,6 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Filter, Plus, Code2 } from 'lucide-react'
-import { CloseOutlined, SearchOutlined, CheckOutlined } from '@ant-design/icons'
+import { Filter, Plus, Code2, X, Search, Check } from 'lucide-react'
 import { Button, DateTimePicker, Tooltip } from '../../components/ui'
 import {
   appendConditionWithJoin,
@@ -174,7 +173,7 @@ export function FilterBar({ columns, mode, tree, where, filterSql, getOperatorOp
     const isSelected = selected.includes(node.id)
     return (
       <span className={`fb-tag ${active ? 'editing' : ''} ${isSelected ? 'selected' : ''} ${selecting ? 'selectable' : ''}`}>
-        {isSelected && <CheckOutlined className="fb-check" />}
+        {isSelected && <Check size={11.5} strokeWidth={2.2} className="fb-check" />}
         <button
           type="button"
           className="fb-tag-body"
@@ -188,7 +187,7 @@ export function FilterBar({ columns, mode, tree, where, filterSql, getOperatorOp
           <span className="fb-tag-op">{op}</span>
           {value && <span className="fb-tag-val">{value}</span>}
         </button>
-        {!selecting && <button type="button" className="fb-tag-x" title="移除" onClick={() => removeNode(node.id)}><CloseOutlined /></button>}
+        {!selecting && <button type="button" className="fb-tag-x" title="移除" onClick={() => removeNode(node.id)}><X size={10.5} strokeWidth={2} /></button>}
       </span>
     )
   }
@@ -210,7 +209,7 @@ export function FilterBar({ columns, mode, tree, where, filterSql, getOperatorOp
             title={selecting ? '选择 / 取消选择整个括号' : '选择整个括号（可与其他项一起再加括号）'}
             onClick={() => toggleSelect(child.id)}
           >
-            {selected.includes(child.id) ? <CheckOutlined /> : '('}
+            {selected.includes(child.id) ? <Check size={11.5} strokeWidth={2.2} /> : '('}
           </button>
           {renderChildren(child)}
           <span className="fb-group-close" aria-hidden>)</span>
@@ -218,7 +217,7 @@ export function FilterBar({ columns, mode, tree, where, filterSql, getOperatorOp
             <>
               <button type="button" className="fb-group-add" title="在此括号内添加条件" onClick={(e) => openEditor('add', child.id, e.currentTarget)}><Plus size={11.5} strokeWidth={1.8} /></button>
               <button type="button" className="fb-group-unwrap" title="去掉括号，里面的条件保留" onClick={() => apply(ungroupFilterNode(root, child.id))}>去括号</button>
-              <button type="button" className="fb-group-x" title="删除整个括号及其中的条件" onClick={() => removeNode(child.id)}><CloseOutlined /></button>
+              <button type="button" className="fb-group-x" title="删除整个括号及其中的条件" onClick={() => removeNode(child.id)}><X size={10.5} strokeWidth={2} /></button>
             </>
           )}
         </span>
@@ -411,7 +410,7 @@ function ConditionEditor({ left, columns, initial, joinScope, getOperatorOptions
       {picking ? (
         <>
           <div className="fb-pop-search">
-            <SearchOutlined />
+            <Search size={13.5} strokeWidth={1.8} />
             <input
               ref={(el) => el?.focus({ preventScroll: true })}
               value={keyword}
@@ -585,7 +584,7 @@ function WhereInput({ value, columns, onApply }: { value: string; columns: Colum
         }}
       />
       {dirty && <span className="fb-where-hint">回车应用</span>}
-      {value && <button type="button" className="fb-tag-x" title="清除条件" onClick={() => { setText(''); onApply('') }}><CloseOutlined /></button>}
+      {value && <button type="button" className="fb-tag-x" title="清除条件" onClick={() => { setText(''); onApply('') }}><X size={10.5} strokeWidth={2} /></button>}
       {suggest && (
         <div className="fb-suggest">
           {suggest.items.map((c, i) => (

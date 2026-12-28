@@ -1,6 +1,6 @@
 import React, { useRef, useEffect, useState, useCallback } from 'react'
 import { Table, Button, Card, Row, Col, Statistic, Switch, Input, Tabs, Space, Modal } from '../../components/ui'
-import { ReloadOutlined, StopOutlined } from '@ant-design/icons'
+import { RefreshCw, OctagonX } from 'lucide-react'
 import { useConnectionStore } from '../../stores/connection.store'
 import { useAppStore } from '../../stores/app.store'
 import { api } from '../../utils/ipc'
@@ -91,7 +91,7 @@ const ServerMonitor: React.FC<Props> = ({ active = true }) => {
     { key: 'Time', title: 'Time', dataIndex: 'Time', width: 80 },
     { key: 'State', title: 'State', dataIndex: 'State', width: 150, ellipsis: true },
     { key: 'Info', title: 'Info', dataIndex: 'Info', ellipsis: true },
-    { key: 'action', title: '操作', width: 80, render: (_: any, r: ProcessItem) => <Button size="small" variant="text" className="danger-text-btn" onClick={() => killProcess(r.Id)}><StopOutlined /> Kill</Button> },
+    { key: 'action', title: '操作', width: 80, render: (_: any, r: ProcessItem) => <Button size="small" variant="text" className="danger-text-btn" onClick={() => killProcess(r.Id)}><OctagonX size={13} strokeWidth={1.8} /> Kill</Button> },
   ]
 
   const varColumns = [
@@ -110,7 +110,7 @@ const ServerMonitor: React.FC<Props> = ({ active = true }) => {
       </Row>
       <Space>
         <Switch checked={autoRefresh} onChange={setAutoRefresh} /> <span>自动刷新</span>
-        <Button onClick={load} disabled={loading || !active}><ReloadOutlined /> {loading ? '加载中...' : '刷新'}</Button>
+        <Button onClick={load} disabled={loading || !active}><RefreshCw size={13} strokeWidth={1.75} /> {loading ? '加载中...' : '刷新'}</Button>
       </Space>
       <Tabs
         activeKey={activeKey}
@@ -151,7 +151,7 @@ const ServerMonitor: React.FC<Props> = ({ active = true }) => {
             key: 'innodb',
             label: 'InnoDB 状态',
             children: activeKey === 'innodb'
-              ? <pre style={{ maxHeight: 500, overflow: 'auto', background: 'var(--bg-hover)', padding: 12, borderRadius: 6, fontSize: 12 }}>{innodbStatus || '无数据'}</pre>
+              ? <pre style={{ maxHeight: 500, overflow: 'auto', background: 'var(--bg-editor)', border: '1px solid var(--border-light)', padding: 14, borderRadius: 12, fontSize: 12, fontFamily: 'var(--font-mono)' }}>{innodbStatus || '无数据'}</pre>
               : null,
           },
         ]}

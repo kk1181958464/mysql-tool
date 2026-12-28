@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react'
 import { Table, Button, Modal, Space, Tag, Input, Select, Alert, Popconfirm, Tabs, Toast } from '../../components/ui'
-import { PlusOutlined, EyeOutlined, DeleteOutlined, PlayCircleOutlined } from '@ant-design/icons'
+import { Plus, Eye, Trash2, PlayCircle } from 'lucide-react'
 import type { ProcedureInfo } from '../../../../shared/types/metadata'
 import { useConnectionStore } from '../../stores/connection.store'
 import { useAppStore } from '../../stores/app.store'
@@ -84,10 +84,10 @@ const ProcedureManager: React.FC = () => {
     { title: '创建时间', dataIndex: 'created', key: 'created', width: 170 },
     { title: '操作', key: 'action', width: 220, render: (_value: unknown, r: ProcedureInfo) => (
       <Space>
-        <Button size="small" icon={<EyeOutlined />} onClick={() => setViewSql(r.body)}>查看</Button>
-        <Button size="small" icon={<PlayCircleOutlined />} onClick={() => openExec(r)}>执行</Button>
+        <Button size="small" icon={<Eye size={12.5} strokeWidth={1.75} />} onClick={() => setViewSql(r.body)}>查看</Button>
+        <Button size="small" icon={<PlayCircle size={12.5} strokeWidth={1.75} />} onClick={() => openExec(r)}>执行</Button>
         <Popconfirm title={`确定删除 ${type} ${r.name}？`} onConfirm={() => drop(r.name, type)}>
-          <Button size="small" danger icon={<DeleteOutlined />}>删除</Button>
+          <Button size="small" danger icon={<Trash2 size={12.5} strokeWidth={1.75} />}>删除</Button>
         </Popconfirm>
       </Space>
     )},
@@ -98,7 +98,7 @@ const ProcedureManager: React.FC = () => {
       {loadError && <ErrorNotice error={loadError} fallbackTitle="加载失败" onRetry={load} onClose={() => setLoadError(null)} style={{ marginBottom: 12 }} />}
       {error && <ErrorNotice key={error} error={error} onClose={() => setError(null)} style={{ marginBottom: 12 }} />}
       <Toast open={Boolean(success)} message={success} type="success" />
-      <div style={{ marginBottom: 12 }}><Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>新建</Button></div>
+      <div style={{ marginBottom: 12 }}><Button type="primary" icon={<Plus size={13.5} strokeWidth={2} />} onClick={openCreate}>新建</Button></div>
       <Tabs
         activeKey={activeKey}
         onChange={setActiveKey}
@@ -147,13 +147,13 @@ const ProcedureManager: React.FC = () => {
             {parseParamNames(execTarget.paramList).map((name) => (
               <div key={name} style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ width: 100 }}>{name}</span><Input value={execParams[name] || ''} onChange={(e) => setExecParams((p) => ({ ...p, [name]: e.target.value }))} /></div>
             ))}
-            {execResult && <pre style={{ maxHeight: 300, overflow: 'auto', background: 'var(--bg-hover)', padding: 12, borderRadius: 6, fontSize: 12 }}>{JSON.stringify(execResult.rows ?? execResult, null, 2)}</pre>}
+            {execResult && <pre style={{ maxHeight: 300, overflow: 'auto', background: 'var(--bg-editor)', border: '1px solid var(--border-light)', padding: 14, borderRadius: 12, fontSize: 12, fontFamily: 'var(--font-mono)' }}>{JSON.stringify(execResult.rows ?? execResult, null, 2)}</pre>}
           </div>
         )}
       </Modal>
 
       <Modal title="代码" open={!!viewSql} onClose={() => setViewSql(null)} footer={null} width={600}>
-        <pre style={{ maxHeight: 400, overflow: 'auto', background: 'var(--bg-hover)', padding: 12, borderRadius: 6, fontSize: 13 }}>{viewSql}</pre>
+        <pre style={{ maxHeight: 400, overflow: 'auto', background: 'var(--bg-editor)', border: '1px solid var(--border-light)', padding: 14, borderRadius: 12, fontSize: 12.5, fontFamily: 'var(--font-mono)' }}>{viewSql}</pre>
       </Modal>
     </div>
   )

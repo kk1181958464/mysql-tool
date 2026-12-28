@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react'
 import { Table, Button, Modal, Space, Tag, Input, Select, Alert, Popconfirm, Toast } from '../../components/ui'
-import { PlusOutlined, EyeOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons'
+import { Plus, Eye, Pencil, Trash2 } from 'lucide-react'
 import type { ViewInfo } from '../../../../shared/types/metadata'
 import { useConnectionStore } from '../../stores/connection.store'
 import { useAppStore } from '../../stores/app.store'
@@ -71,10 +71,10 @@ const ViewManager: React.FC = () => {
     { title: '安全类型', dataIndex: 'security', key: 'security', width: 120, render: (v: string) => <Tag>{v}</Tag> },
     { title: '操作', key: 'action', width: 200, render: (_: any, r: ViewInfo) => (
       <Space>
-        <Button size="small" icon={<EyeOutlined />} onClick={() => setViewSql(r.definition)}>查看</Button>
-        <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(r)}>编辑</Button>
+        <Button size="small" icon={<Eye size={12.5} strokeWidth={1.75} />} onClick={() => setViewSql(r.definition)}>查看</Button>
+        <Button size="small" icon={<Pencil size={12.5} strokeWidth={1.75} />} onClick={() => openEdit(r)}>编辑</Button>
         <Popconfirm title={`确定删除视图 ${r.name}？`} onConfirm={() => drop(r.name)}>
-          <Button size="small" danger icon={<DeleteOutlined />}>删除</Button>
+          <Button size="small" danger icon={<Trash2 size={12.5} strokeWidth={1.75} />}>删除</Button>
         </Popconfirm>
       </Space>
     )},
@@ -86,7 +86,7 @@ const ViewManager: React.FC = () => {
       {error && <ErrorNotice key={error} error={error} onClose={() => setError(null)} style={{ marginBottom: 12 }} />}
       <Toast open={Boolean(success)} message={success} type="success" />
       <div style={{ marginBottom: 12 }}>
-        <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>新建视图</Button>
+        <Button type="primary" icon={<Plus size={13.5} strokeWidth={2} />} onClick={openCreate}>新建视图</Button>
       </div>
       <Table dataSource={views} columns={columns} rowKey="name" loading={loading} size="small" />
 
@@ -105,7 +105,7 @@ const ViewManager: React.FC = () => {
       </Modal>
 
       <Modal title="视图定义" open={!!viewSql} onClose={() => setViewSql(null)} footer={null} width={600}>
-        <pre style={{ maxHeight: 400, overflow: 'auto', background: 'var(--bg-hover)', padding: 12, borderRadius: 6, fontSize: 13 }}>{viewSql}</pre>
+        <pre style={{ maxHeight: 400, overflow: 'auto', background: 'var(--bg-editor)', border: '1px solid var(--border-light)', padding: 14, borderRadius: 12, fontSize: 12.5, fontFamily: 'var(--font-mono)' }}>{viewSql}</pre>
       </Modal>
     </div>
   )

@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom'
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react'
 
 interface Props {
   value?: string // 'YYYY-MM-DD' or 'YYYY-MM-DD HH:mm:ss'
@@ -79,8 +80,10 @@ export function DateTimePicker({ value, dateOnly, anchorRect, onConfirm, onCance
 
   const S: Record<string, React.CSSProperties> = {
     panel: {
-      position: 'fixed', zIndex: DATETIME_PICKER_Z_INDEX, background: 'var(--bg-surface)', border: '1px solid var(--border)',
-      borderRadius: 8, boxShadow: 'var(--shadow)', animation: 'menu-in var(--dur-base) var(--ease-out)', padding: 8, width: DATETIME_PICKER_WIDTH, userSelect: 'none',
+      position: 'fixed', zIndex: DATETIME_PICKER_Z_INDEX, background: 'var(--bg-elevated)',
+      backdropFilter: 'blur(22px) saturate(180%)', WebkitBackdropFilter: 'blur(22px) saturate(180%)',
+      border: '1px solid var(--border)', borderRadius: 16, boxShadow: 'var(--shadow)',
+      animation: 'menu-in var(--dur-base) var(--ease-out)', padding: 12, width: DATETIME_PICKER_WIDTH, userSelect: 'none',
       left: (() => {
         if (!anchorRect) return 0
         const anchorRight = anchorRect.right ?? anchorRect.left
@@ -89,34 +92,37 @@ export function DateTimePicker({ value, dateOnly, anchorRect, onConfirm, onCance
       })(),
       top: (() => {
         if (!anchorRect) return 0
-        const panelH = dateOnly ? 280 : 320
-        return anchorRect.bottom + panelH > window.innerHeight ? anchorRect.top - panelH : anchorRect.bottom
+        const panelH = dateOnly ? 290 : 336
+        return anchorRect.bottom + panelH > window.innerHeight ? anchorRect.top - panelH : anchorRect.bottom + 4
       })(),
     },
-    header: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
+    header: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
     navBtn: {
-      background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', fontSize: 16, padding: '2px 8px',
+      display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 26, height: 26,
+      background: 'var(--bg-inset)', border: 'none', borderRadius: 9999, color: 'var(--text-secondary)', cursor: 'pointer',
     },
-    grid: { display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 2, textAlign: 'center' as const },
-    weekDay: { fontSize: 10, color: 'var(--text-muted)', padding: 4 },
+    grid: { display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 3, textAlign: 'center' as const },
+    weekDay: { fontSize: 10.5, fontWeight: 500, color: 'var(--text-muted)', padding: '4px 0' },
     dayCell: {
-      fontSize: 12, padding: '4px 0', borderRadius: 4, cursor: 'pointer', border: 'none', background: 'transparent',
-      color: 'var(--text-primary)',
+      width: 30, height: 30, margin: '0 auto', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+      fontSize: 12, borderRadius: '50%', cursor: 'pointer', border: 'none', background: 'transparent',
+      color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums',
     },
-    daySelected: { background: 'var(--accent-solid)', color: 'var(--accent-fg)' },
+    daySelected: { background: 'var(--accent-solid)', color: 'var(--accent-fg)', fontWeight: 600 },
     dayEmpty: { visibility: 'hidden' as const },
-    timeRow: { display: 'flex', gap: 4, alignItems: 'center', justifyContent: 'center', margin: '6px 0' },
+    timeRow: { display: 'flex', gap: 5, alignItems: 'center', justifyContent: 'center', margin: '10px 0 8px' },
     timeInput: {
-      width: 40, textAlign: 'center' as const, padding: '2px 0', border: '1px solid var(--border)',
-      borderRadius: 4, background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: 12, outline: 'none',
+      width: 44, height: 28, textAlign: 'center' as const, padding: '2px 0', border: '1px solid transparent',
+      borderRadius: 9, background: 'var(--bg-inset)', color: 'var(--text-primary)', fontSize: 12, outline: 'none',
+      fontFamily: 'var(--font-mono)',
     },
-    footer: { display: 'flex', justifyContent: 'flex-end', gap: 6, marginTop: 6 },
+    footer: { display: 'flex', justifyContent: 'flex-end', gap: 6, marginTop: 10 },
     btn: {
-      padding: '3px 12px', borderRadius: 4, fontSize: 12, cursor: 'pointer', border: '1px solid var(--border)',
-      background: 'var(--bg-surface)', color: 'var(--text-primary)',
+      height: 28, padding: '0 14px', borderRadius: 9999, fontSize: 12, fontWeight: 500, cursor: 'pointer', border: 'none',
+      background: 'var(--bg-inset)', color: 'var(--text-primary)',
     },
     btnPrimary: {
-      padding: '3px 12px', borderRadius: 4, fontSize: 12, cursor: 'pointer', border: '1px solid var(--accent)',
+      height: 28, padding: '0 14px', borderRadius: 9999, fontSize: 12, fontWeight: 500, cursor: 'pointer', border: 'none',
       background: 'var(--accent-solid)', color: 'var(--accent-fg)',
     },
   }
@@ -125,11 +131,11 @@ export function DateTimePicker({ value, dateOnly, anchorRect, onConfirm, onCance
     <div ref={panelRef} className="ui-dtp-panel" style={S.panel} onMouseDown={e => e.stopPropagation()}>
       {/* 年月导航 */}
       <div style={S.header}>
-        <button style={S.navBtn} onClick={() => setYear(y => y - 1)}>«</button>
-        <button style={S.navBtn} onClick={prevMonth}>‹</button>
+        <button style={S.navBtn} onClick={() => setYear(y => y - 1)}><ChevronsLeft size={13} strokeWidth={1.8} /></button>
+        <button style={S.navBtn} onClick={prevMonth}><ChevronLeft size={13} strokeWidth={1.8} /></button>
         <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>{year}年{month + 1}月</span>
-        <button style={S.navBtn} onClick={nextMonth}>›</button>
-        <button style={S.navBtn} onClick={() => setYear(y => y + 1)}>»</button>
+        <button style={S.navBtn} onClick={nextMonth}><ChevronRight size={13} strokeWidth={1.8} /></button>
+        <button style={S.navBtn} onClick={() => setYear(y => y + 1)}><ChevronsRight size={13} strokeWidth={1.8} /></button>
       </div>
       {/* 星期头 */}
       <div style={S.grid}>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { CheckCircleOutlined, CloseCircleOutlined, InfoCircleOutlined, WarningOutlined } from '@ant-design/icons'
+import { CheckCircle2, XCircle, Info, AlertTriangle } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import './ui.css'
 
@@ -10,10 +10,10 @@ interface ToastProps {
 }
 
 const ICONS = {
-  success: <CheckCircleOutlined />,
-  error: <CloseCircleOutlined />,
-  warning: <WarningOutlined />,
-  info: <InfoCircleOutlined />,
+  success: <CheckCircle2 size={15} strokeWidth={2} />,
+  error: <XCircle size={15} strokeWidth={2} />,
+  warning: <AlertTriangle size={15} strokeWidth={2} />,
+  info: <Info size={15} strokeWidth={2} />,
 }
 
 export function Toast({ open, message, type = 'success' }: ToastProps) {

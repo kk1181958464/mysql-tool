@@ -8,18 +8,15 @@ import {
   Zap,
   Clock,
   Folder,
+  FolderOpen,
+  Pencil,
+  Trash2,
+  RefreshCw,
+  Plus,
+  Eraser,
+  FilePenLine,
+  Download,
 } from 'lucide-react'
-import {
-  LoadingOutlined,
-  EditOutlined,
-  DeleteOutlined,
-  ReloadOutlined,
-  PlusOutlined,
-  FolderOpenOutlined,
-  ClearOutlined,
-  FormOutlined,
-  ExportOutlined,
-} from '@ant-design/icons'
 import { useConnectionStore } from '../stores/connection.store'
 import { useDatabaseStore } from '../stores/database.store'
 import { useTabStore } from '../stores/tab.store'
@@ -53,7 +50,7 @@ function ConnectionErrorCard({ connectionId, message }: { connectionId: string; 
       actions={(
         <Button
           size="small"
-          icon={<EditOutlined />}
+          icon={<Pencil size={12.5} strokeWidth={1.75} />}
           onClick={() => window.dispatchEvent(new CustomEvent(OPEN_CONNECTION_MANAGER_EVENT, { detail: { connectionId } }))}
         >
           编辑连接
@@ -265,34 +262,44 @@ export default function ConnectionTree({ filterText = '' }: Props) {
       if (dbOpen) {
         children.push({
           key: `folder:${db.name}:tables`,
-          title: tablesLoaded ? `表 (${realTables.length})` : '表',
-          icon: <Folder size={13} strokeWidth={1.65} style={{ color: 'var(--text-muted)', opacity: 0.78 }} />,
+          title: (
+            <span className="tree-folder-row">
+              <span>表</span>
+              {tablesLoaded && <span className="tree-count-pill">{realTables.length}</span>}
+            </span>
+          ),
+          icon: <Table2 size={13.5} strokeWidth={1.7} />,
           children: realTables.map((t) => ({
             key: `table:${db.name}:${t.name}`,
             title: t.name,
-            icon: <Table2 size={13} strokeWidth={1.65} style={{ color: 'var(--text-muted)', opacity: 0.72 }} />,
+            icon: <Table2 size={13} strokeWidth={1.65} style={{ opacity: 0.72 }} />,
             isLeaf: true,
           })),
         })
 
         children.push({
           key: `folder:${db.name}:views`,
-          title: tablesLoaded ? `视图 (${views.length})` : '视图',
-          icon: <Folder size={13} strokeWidth={1.65} style={{ color: 'var(--text-muted)', opacity: 0.78 }} />,
+          title: (
+            <span className="tree-folder-row">
+              <span>视图</span>
+              {tablesLoaded && <span className="tree-count-pill">{views.length}</span>}
+            </span>
+          ),
+          icon: <Eye size={13.5} strokeWidth={1.7} />,
           children: views.map((v) => ({
             key: `view:${db.name}:${v.name}`,
             title: v.name,
-            icon: <Eye size={13} strokeWidth={1.65} style={{ color: 'var(--text-muted)', opacity: 0.72 }} />,
+            icon: <Eye size={13} strokeWidth={1.65} style={{ opacity: 0.72 }} />,
             isLeaf: true,
           })),
         })
 
         if (!filter) {
           children.push(
-            { key: `folder:${db.name}:procedures`, title: '存储过程', icon: <Code2 size={13} strokeWidth={1.65} style={{ color: 'var(--text-muted)', opacity: 0.72 }} />, children: [] },
-            { key: `folder:${db.name}:functions`, title: '函数', icon: <Code2 size={13} strokeWidth={1.65} style={{ color: 'var(--text-muted)', opacity: 0.72 }} />, children: [] },
-            { key: `folder:${db.name}:triggers`, title: '触发器', icon: <Zap size={13} strokeWidth={1.65} style={{ color: 'var(--text-muted)', opacity: 0.72 }} />, children: [] },
-            { key: `folder:${db.name}:events`, title: '事件', icon: <Clock size={13} strokeWidth={1.65} style={{ color: 'var(--text-muted)', opacity: 0.72 }} />, children: [] },
+            { key: `folder:${db.name}:procedures`, title: '存储过程', icon: <Code2 size={13.5} strokeWidth={1.65} style={{ opacity: 0.72 }} />, children: [] },
+            { key: `folder:${db.name}:functions`, title: '函数', icon: <Code2 size={13.5} strokeWidth={1.65} style={{ opacity: 0.72 }} />, children: [] },
+            { key: `folder:${db.name}:triggers`, title: '触发器', icon: <Zap size={13.5} strokeWidth={1.65} style={{ opacity: 0.72 }} />, children: [] },
+            { key: `folder:${db.name}:events`, title: '事件', icon: <Clock size={13.5} strokeWidth={1.65} style={{ opacity: 0.72 }} />, children: [] },
           )
         }
       }
@@ -866,54 +873,54 @@ export default function ConnectionTree({ filterText = '' }: Props) {
       const dbOpen = activeConnectionId ? isDatabaseOpen(activeConnectionId, dbName) : false
       if (!dbOpen) {
         return [
-          { key: 'openDatabase', label: '打开数据库', icon: <FolderOpenOutlined /> },
+          { key: 'openDatabase', label: '打开数据库', icon: <FolderOpen size={13} strokeWidth={1.7} /> },
           { type: 'divider' },
-          { key: 'editRemark', label: '编辑备注', icon: <FormOutlined /> },
-          { key: 'edit', label: '编辑数据库', icon: <EditOutlined /> },
-          { key: 'drop', label: '删除数据库', danger: true, icon: <DeleteOutlined /> },
+          { key: 'editRemark', label: '编辑备注', icon: <FilePenLine size={13} strokeWidth={1.7} /> },
+          { key: 'edit', label: '编辑数据库', icon: <Pencil size={13} strokeWidth={1.7} /> },
+          { key: 'drop', label: '删除数据库', danger: true, icon: <Trash2 size={13} strokeWidth={1.7} /> },
         ]
       }
       return [
         { key: 'closeDatabase', label: '关闭数据库', icon: <Folder size={13} strokeWidth={1.7} /> },
         { type: 'divider' },
         { key: 'newQuery', label: '新建查询', icon: <Code2 size={13} strokeWidth={1.7} /> },
-        { key: 'createTable', label: '新建表', icon: <PlusOutlined /> },
+        { key: 'createTable', label: '新建表', icon: <Plus size={13.5} strokeWidth={1.8} /> },
         { type: 'divider' },
-        { key: 'exportStructure', label: '转储SQL(仅结构)', icon: <ExportOutlined /> },
-        { key: 'exportAll', label: '转储SQL(结构+数据)', icon: <ExportOutlined /> },
+        { key: 'exportStructure', label: '转储SQL(仅结构)', icon: <Download size={13} strokeWidth={1.7} /> },
+        { key: 'exportAll', label: '转储SQL(结构+数据)', icon: <Download size={13} strokeWidth={1.7} /> },
         { type: 'divider' },
-        { key: 'refresh', label: '刷新', icon: <ReloadOutlined /> },
-        { key: 'editRemark', label: '编辑备注', icon: <FormOutlined /> },
-        { key: 'edit', label: '编辑数据库', icon: <EditOutlined /> },
-        { key: 'drop', label: '删除数据库', danger: true, icon: <DeleteOutlined /> },
+        { key: 'refresh', label: '刷新', icon: <RefreshCw size={12.5} strokeWidth={1.7} /> },
+        { key: 'editRemark', label: '编辑备注', icon: <FilePenLine size={13} strokeWidth={1.7} /> },
+        { key: 'edit', label: '编辑数据库', icon: <Pencil size={13} strokeWidth={1.7} /> },
+        { key: 'drop', label: '删除数据库', danger: true, icon: <Trash2 size={13} strokeWidth={1.7} /> },
       ]
     }
     if (nodeKey.startsWith('folder:') && nodeKey.includes(':tables')) {
       return [
         { key: 'newQuery', label: '新建查询', icon: <Code2 size={13} strokeWidth={1.7} /> },
-        { key: 'createTable', label: '新建表', icon: <PlusOutlined /> },
+        { key: 'createTable', label: '新建表', icon: <Plus size={13.5} strokeWidth={1.8} /> },
         { type: 'divider' },
-        { key: 'exportStructure', label: '转储SQL(仅结构)', icon: <ExportOutlined /> },
-        { key: 'exportAll', label: '转储SQL(结构+数据)', icon: <ExportOutlined /> },
+        { key: 'exportStructure', label: '转储SQL(仅结构)', icon: <Download size={13} strokeWidth={1.7} /> },
+        { key: 'exportAll', label: '转储SQL(结构+数据)', icon: <Download size={13} strokeWidth={1.7} /> },
         { type: 'divider' },
-        { key: 'refresh', label: '刷新', icon: <ReloadOutlined /> },
+        { key: 'refresh', label: '刷新', icon: <RefreshCw size={12.5} strokeWidth={1.7} /> },
       ]
     }
     if (nodeKey.startsWith('table:')) {
       return [
-        { key: 'open', label: '打开表', icon: <FolderOpenOutlined /> },
+        { key: 'open', label: '打开表', icon: <FolderOpen size={13} strokeWidth={1.7} /> },
         { key: 'newQuery', label: '新建查询', icon: <Code2 size={13} strokeWidth={1.7} /> },
-        { key: 'design', label: '编辑表', icon: <EditOutlined /> },
-        { key: 'rename', label: '重命名', icon: <FormOutlined /> },
-        { key: 'truncate', label: '清空表', danger: true, icon: <ClearOutlined /> },
-        { key: 'drop', label: '删除表', danger: true, icon: <DeleteOutlined /> },
+        { key: 'design', label: '编辑表', icon: <Pencil size={13} strokeWidth={1.7} /> },
+        { key: 'rename', label: '重命名', icon: <FilePenLine size={13} strokeWidth={1.7} /> },
+        { key: 'truncate', label: '清空表', danger: true, icon: <Eraser size={13} strokeWidth={1.7} /> },
+        { key: 'drop', label: '删除表', danger: true, icon: <Trash2 size={13} strokeWidth={1.7} /> },
         { type: 'divider' },
-        { key: 'exportStructure', label: '转储SQL(仅结构)', icon: <ExportOutlined /> },
-        { key: 'exportAll', label: '转储SQL(结构+数据)', icon: <ExportOutlined /> },
+        { key: 'exportStructure', label: '转储SQL(仅结构)', icon: <Download size={13} strokeWidth={1.7} /> },
+        { key: 'exportAll', label: '转储SQL(结构+数据)', icon: <Download size={13} strokeWidth={1.7} /> },
       ]
     }
     return [
-      { key: 'refresh', label: '刷新', icon: <ReloadOutlined /> },
+      { key: 'refresh', label: '刷新', icon: <RefreshCw size={12.5} strokeWidth={1.7} /> },
     ]
   }
 
@@ -1090,7 +1097,7 @@ export default function ConnectionTree({ filterText = '' }: Props) {
               <input
                 value={editDb.dbName}
                 disabled
-                style={{ width: '100%', padding: '8px 12px', border: '1px solid var(--border)', borderRadius: 6, background: 'var(--bg-hover)', color: 'var(--text-muted)' }}
+                style={{ width: '100%', padding: '9px 12px', border: '1px solid transparent', borderRadius: 11, background: 'var(--bg-inset)', color: 'var(--text-muted)', opacity: 0.7 }}
               />
             </div>
             <div>
@@ -1140,7 +1147,7 @@ export default function ConnectionTree({ filterText = '' }: Props) {
               onChange={(e) => setRemarkEdit({ ...remarkEdit, value: e.target.value })}
               onKeyDown={(e) => { if (e.key === 'Enter') handleSaveRemark() }}
               placeholder="输入备注，如：生产库、测试库..."
-              style={{ width: '100%', padding: '8px 12px', border: '1px solid var(--border)', borderRadius: 6, background: 'var(--bg-surface)', color: 'var(--text-primary)' }}
+              style={{ width: '100%', padding: '9px 12px', border: '1px solid var(--border)', borderRadius: 11, background: 'var(--bg-inset)', color: 'var(--text-primary)', outline: 'none' }}
               autoFocus
             />
           </div>
@@ -1210,7 +1217,7 @@ export default function ConnectionTree({ filterText = '' }: Props) {
             <input
               value={renameTable.newName}
               onChange={(e) => setRenameTable({ ...renameTable, newName: e.target.value })}
-              style={{ width: '100%', padding: '8px 12px', border: '1px solid var(--border)', borderRadius: 6, background: 'var(--bg-surface)', color: 'var(--text-primary)' }}
+              style={{ width: '100%', padding: '9px 12px', border: '1px solid var(--border)', borderRadius: 11, background: 'var(--bg-inset)', color: 'var(--text-primary)', outline: 'none' }}
               autoFocus
             />
           </div>
@@ -1250,13 +1257,13 @@ export default function ConnectionTree({ filterText = '' }: Props) {
               style={{
                 width: '100%',
                 height: 300,
-                background: 'var(--bg-overlay)',
+                background: 'var(--bg-editor)',
                 color: 'var(--text-primary)',
-                padding: 12,
-                borderRadius: 6,
-                border: '1px solid var(--border)',
+                padding: 14,
+                borderRadius: 12,
+                border: '1px solid var(--border-light)',
                 fontSize: 12,
-                fontFamily: 'Consolas, Monaco, monospace',
+                fontFamily: 'var(--font-mono)',
                 resize: 'vertical',
               }}
             />
@@ -1300,15 +1307,15 @@ export default function ConnectionTree({ filterText = '' }: Props) {
                 {exportProgress.total > 1 ? (
                   <div style={{ marginBottom: 8 }}>
                     表进度：{exportProgress.done}/{exportProgress.total}
-                    <div style={{ height: 6, background: 'var(--border)', borderRadius: 3, marginTop: 4 }}>
-                      <div style={{ height: '100%', background: 'var(--accent)', borderRadius: 3, width: `${(exportProgress.done / exportProgress.total) * 100}%`, transition: 'width 0.3s' }} />
+                    <div style={{ height: 6, background: 'var(--bg-inset)', borderRadius: 9999, marginTop: 6, overflow: 'hidden' }}>
+                      <div style={{ height: '100%', background: 'var(--accent)', borderRadius: 9999, width: `${(exportProgress.done / exportProgress.total) * 100}%`, transition: 'width 0.3s' }} />
                     </div>
                   </div>
                 ) : typeof exportProgress.totalRows === 'number' && exportProgress.totalRows >= 0 ? (
                   <div style={{ marginBottom: 8 }}>
                     导出进度：{exportProgress.totalRows === 0 ? 100 : Math.min(100, Math.round((exportProgress.rows / exportProgress.totalRows) * 100))}%
-                    <div style={{ height: 6, background: 'var(--border)', borderRadius: 3, marginTop: 4 }}>
-                      <div style={{ height: '100%', background: 'var(--accent)', borderRadius: 3, width: `${exportProgress.totalRows === 0 ? 100 : Math.min(100, Math.round((exportProgress.rows / exportProgress.totalRows) * 100))}%`, transition: 'width 0.3s' }} />
+                    <div style={{ height: 6, background: 'var(--bg-inset)', borderRadius: 9999, marginTop: 6, overflow: 'hidden' }}>
+                      <div style={{ height: '100%', background: 'var(--accent)', borderRadius: 9999, width: `${exportProgress.totalRows === 0 ? 100 : Math.min(100, Math.round((exportProgress.rows / exportProgress.totalRows) * 100))}%`, transition: 'width 0.3s' }} />
                     </div>
                   </div>
                 ) : null}

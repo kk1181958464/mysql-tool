@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { Button, Modal, Input, Select, Popconfirm } from '../../components/ui'
-import { PlusOutlined, EditOutlined, DeleteOutlined, LinkOutlined, ArrowRightOutlined } from '@ant-design/icons'
+import { Plus, Pencil, Trash2, Link2, ArrowRight } from 'lucide-react'
 import { FormField } from '../ConnectionManager/FormField'
 import { useDatabaseStore } from '../../stores/database.store'
 import { api } from '../../utils/ipc'
@@ -126,7 +126,7 @@ export const ForeignKeyEditor: React.FC<Props> = ({ connectionId, database, tabl
   return (
     <div className="td-panel">
       <div className="td-toolbar">
-        <Button size="small" type="primary" icon={<PlusOutlined />} onClick={openNew} disabled={!columns.length}>添加外键</Button>
+        <Button size="small" type="primary" icon={<Plus size={13.5} strokeWidth={2} />} onClick={openNew} disabled={!columns.length}>添加外键</Button>
         <span className="td-toolbar-tip">外键要求两张表均为 InnoDB，且字段类型一致</span>
       </div>
 
@@ -140,23 +140,23 @@ export const ForeignKeyEditor: React.FC<Props> = ({ connectionId, database, tabl
               </div>
               <div className="td-fk-map">
                 <span className="td-chips">{fk.columns.map((c) => <span key={c} className="td-col-chip">{c}</span>)}</span>
-                <ArrowRightOutlined className="td-fk-arrow" />
+                <ArrowRight size={13} strokeWidth={1.8} className="td-fk-arrow" />
                 <span className="td-fk-target">{fk.referencedTable}</span>
                 <span className="td-chips">{fk.referencedColumns.map((c) => <span key={c} className="td-col-chip">{c}</span>)}</span>
               </div>
               <div className="td-card-desc">ON UPDATE {fk.onUpdate} · ON DELETE {fk.onDelete}</div>
             </div>
             <div className="td-card-actions">
-              <Button size="small" variant="text" icon={<EditOutlined />} onClick={() => openEdit(i)} />
+              <Button size="small" variant="text" icon={<Pencil size={13} strokeWidth={1.75} />} onClick={() => openEdit(i)} />
               <Popconfirm title={`删除外键 ${fk.name}？`} onConfirm={() => remove(i)}>
-                <Button size="small" variant="text" className="danger-text-btn" icon={<DeleteOutlined />} />
+                <Button size="small" variant="text" className="danger-text-btn" icon={<Trash2 size={13} strokeWidth={1.75} />} />
               </Popconfirm>
             </div>
           </div>
         ))}
         {foreignKeys.length === 0 && (
           <div className="td-empty td-empty-sm">
-            <LinkOutlined className="td-empty-icon" />
+            <Link2 size={28} strokeWidth={1.5} className="td-empty-icon" />
             <div className="td-empty-title">暂无外键</div>
             <div className="td-empty-desc">外键用于约束本表字段必须引用另一张表中已存在的值</div>
           </div>
@@ -189,7 +189,7 @@ export const ForeignKeyEditor: React.FC<Props> = ({ connectionId, database, tabl
                 {form.columns.map((c, k) => (
                   <div key={c} className="td-order-row">
                     <span className="td-order-name">{c}</span>
-                    <ArrowRightOutlined className="td-fk-arrow" />
+                    <ArrowRight size={13} strokeWidth={1.8} className="td-fk-arrow" />
                     <Select size="small" style={{ flex: 1 }} value={form.referencedColumns[k] || undefined} placeholder={refColumns.length ? '选择引用字段' : '加载中…'} options={refOptions}
                       onChange={(v) => setForm((f) => { const next = [...f.referencedColumns]; next[k] = v as string; return { ...f, referencedColumns: next } })} />
                   </div>

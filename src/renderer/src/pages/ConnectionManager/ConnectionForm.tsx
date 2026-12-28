@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { ApiOutlined, CloseOutlined, CloudServerOutlined, DatabaseOutlined, DownOutlined, PictureOutlined, SafetyCertificateOutlined, SettingOutlined } from '@ant-design/icons'
+import { Plug, X, Server, Database, ChevronDown, Image as ImageIcon, ShieldCheck, Settings } from 'lucide-react'
 import { Tabs, Input, Button, Space, Select, Alert, Toast } from '../../components/ui'
 import { ConnAvatar } from '../../components/ConnAvatar'
 import { ErrorNotice } from '../../components/ErrorNotice'
@@ -39,7 +39,7 @@ function GroupInput({ value, onChange }: { value: string; onChange: (value: stri
         onBlur={() => setOpen(false)}
         onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false) }}
         placeholder={groups.length ? '选择或输入分组' : '留空为未分组'}
-        suffix={groups.length ? <DownOutlined style={{ fontSize: 10, transition: 'transform var(--dur-base) var(--ease-spring)', transform: open ? 'rotate(180deg)' : 'none' }} /> : undefined}
+        suffix={groups.length ? <ChevronDown size={13} strokeWidth={1.8} style={{ transition: 'transform var(--dur-base) var(--ease-spring)', transform: open ? 'rotate(180deg)' : 'none' }} /> : undefined}
       />
       {open && (options.length > 0 || (keyword && !exactMatch)) && (
         <div className="ui-select-dropdown" style={{ position: 'absolute', top: 'calc(100% + 4px)', left: 0, right: 0, zIndex: 20 }}>
@@ -72,7 +72,7 @@ const defaultValues: Partial<ConnectionSavePayload> = {
   charset: 'utf8mb4',
   timezone: '+00:00',
   groupName: '',
-  color: '#5b5bd6',
+  color: '#007aff',
   icon: '',
   poolMin: 1,
   poolMax: 10,
@@ -202,7 +202,7 @@ export const ConnectionForm: React.FC<Props> = ({ editing, onSaved, onClose, onP
     }
   }
 
-  const COLORS = ['#5b5bd6', '#3b82f6', '#22c55e', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4']
+  const COLORS = ['#007aff', '#5856d6', '#34c759', '#ff9500', '#ff3b30', '#af52de', '#ff2d55', '#32ade6']
   const isConnected = Boolean(editing && connectionStatuses[editing.id]?.connected)
 
   const GeneralTab = (
@@ -250,7 +250,7 @@ export const ConnectionForm: React.FC<Props> = ({ editing, onSaved, onClose, onP
         <div className="cm-head">
           <button type="button" className="conn-form-avatar" title="上传图标" onClick={() => iconFileRef.current?.click()}>
             <ConnAvatar conn={{ name: form.name || '', color: form.color || '', icon: form.icon || '' }} size="large" />
-            <span className="conn-form-avatar-overlay"><PictureOutlined /></span>
+            <span className="conn-form-avatar-overlay"><ImageIcon size={16} strokeWidth={1.75} /></span>
             {form.icon ? (
               <span
                 role="button"
@@ -258,7 +258,7 @@ export const ConnectionForm: React.FC<Props> = ({ editing, onSaved, onClose, onP
                 title="恢复默认图标"
                 onClick={(e) => { e.stopPropagation(); updateIcon('') }}
               >
-                <CloseOutlined />
+                <X size={11} strokeWidth={2.2} />
               </span>
             ) : null}
           </button>
@@ -299,7 +299,7 @@ export const ConnectionForm: React.FC<Props> = ({ editing, onSaved, onClose, onP
                 disabled={iconIsImage}
                 style={{ width: 84 }}
               />
-              <Button size="small" variant="text" icon={<PictureOutlined />} onClick={() => iconFileRef.current?.click()}>上传图片</Button>
+              <Button size="small" variant="text" icon={<ImageIcon size={13} strokeWidth={1.75} />} onClick={() => iconFileRef.current?.click()}>上传图片</Button>
             </div>
           </div>
         </div>
@@ -309,10 +309,10 @@ export const ConnectionForm: React.FC<Props> = ({ editing, onSaved, onClose, onP
             activeKey={activeTab}
             onChange={setActiveTab}
             items={[
-              { key: 'general', label: tabLabel(<DatabaseOutlined />, '常规'), children: activeTab === 'general' ? GeneralTab : null },
-              { key: 'ssh', label: tabLabel(<CloudServerOutlined />, 'SSH', form.sshEnabled), children: activeTab === 'ssh' ? <SSHConfig form={form} updateField={updateField} /> : null },
-              { key: 'ssl', label: tabLabel(<SafetyCertificateOutlined />, 'SSL', form.sslEnabled), children: activeTab === 'ssl' ? <SSLConfig form={form} updateField={updateField} /> : null },
-              { key: 'advanced', label: tabLabel(<SettingOutlined />, '高级'), children: activeTab === 'advanced' ? <PoolConfig form={form} updateField={updateField} /> : null },
+              { key: 'general', label: tabLabel(<Database size={13} strokeWidth={1.75} />, '常规'), children: activeTab === 'general' ? GeneralTab : null },
+              { key: 'ssh', label: tabLabel(<Server size={13} strokeWidth={1.75} />, 'SSH', form.sshEnabled), children: activeTab === 'ssh' ? <SSHConfig form={form} updateField={updateField} /> : null },
+              { key: 'ssl', label: tabLabel(<ShieldCheck size={13} strokeWidth={1.75} />, 'SSL', form.sslEnabled), children: activeTab === 'ssl' ? <SSLConfig form={form} updateField={updateField} /> : null },
+              { key: 'advanced', label: tabLabel(<Settings size={13} strokeWidth={1.75} />, '高级'), children: activeTab === 'advanced' ? <PoolConfig form={form} updateField={updateField} /> : null },
             ]}
           />
         </div>
@@ -323,7 +323,7 @@ export const ConnectionForm: React.FC<Props> = ({ editing, onSaved, onClose, onP
         {validationError && <Alert type="warning" message={validationError} onClose={() => setValidationError('')} />}
         {!validationError && error && <ErrorNotice key={error} error={error} fallbackTitle="连接失败" onClose={() => setError('')} />}
         <div className="cm-footer-actions">
-          <Button icon={<ApiOutlined />} loading={testing} onClick={handleTest}>{testing ? '测试中' : '测试连接'}</Button>
+          <Button icon={<Plug size={13.5} strokeWidth={1.75} />} loading={testing} onClick={handleTest}>{testing ? '测试中' : '测试连接'}</Button>
           <div style={{ flex: 1 }} />
           <Button onClick={handleSave}>保存</Button>
           <Button type="primary" onClick={handleSaveAndConnect}>保存并连接</Button>

@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { CloudDownload } from 'lucide-react'
 import {
-  CheckCircleOutlined,
-  DownloadOutlined,
-  ReloadOutlined,
-  RocketOutlined,
-  WarningOutlined,
-} from '@ant-design/icons'
+  CloudDownload,
+  CheckCircle2,
+  Download,
+  RefreshCw,
+  Rocket,
+  AlertTriangle,
+} from 'lucide-react'
 import type { AppUpdateState } from '../../../shared/types/app-update'
 import { api } from '../utils/ipc'
 import { Button, Modal } from './ui'
@@ -85,7 +85,7 @@ export default function AppUpdater() {
       return (
         <div className="app-update-content">
           <div className="app-update-heading">
-            <RocketOutlined className="app-update-hero-icon" />
+            <Rocket size={28} strokeWidth={1.6} className="app-update-hero-icon" />
             <div>
               <strong>发现新版本 {state.version}</strong>
               <span>当前版本 {state.currentVersion}</span>
@@ -100,7 +100,7 @@ export default function AppUpdater() {
       return (
         <div className="app-update-content">
           <div className="app-update-heading">
-            <DownloadOutlined className="app-update-hero-icon" />
+            <Download size={28} strokeWidth={1.6} className="app-update-hero-icon" />
             <div>
               <strong>正在下载 {state.version}</strong>
               <span>{formatBytes(state.progress?.transferred || 0)} / {formatBytes(state.progress?.total || 0)}</span>
@@ -120,7 +120,7 @@ export default function AppUpdater() {
     if (state.status === 'downloaded') {
       return (
         <div className="app-update-message">
-          <CheckCircleOutlined className="app-update-hero-icon app-update-success" />
+          <CheckCircle2 size={30} strokeWidth={1.6} className="app-update-hero-icon app-update-success" />
           <strong>新版本 {state.version} 已准备好</strong>
           <span>重启后将自动完成安装</span>
         </div>
@@ -130,7 +130,7 @@ export default function AppUpdater() {
     if (state.status === 'not-available') {
       return (
         <div className="app-update-message">
-          <CheckCircleOutlined className="app-update-hero-icon app-update-success" />
+          <CheckCircle2 size={30} strokeWidth={1.6} className="app-update-hero-icon app-update-success" />
           <strong>当前已是最新版本</strong>
           <span>版本 {state.currentVersion}</span>
         </div>
@@ -140,7 +140,7 @@ export default function AppUpdater() {
     if (state.status === 'unsupported') {
       return (
         <div className="app-update-message">
-          <WarningOutlined className="app-update-hero-icon app-update-warning" />
+          <AlertTriangle size={30} strokeWidth={1.6} className="app-update-hero-icon app-update-warning" />
           <strong>{state.portable ? '便携版不支持自动覆盖安装' : '开发环境不执行在线升级'}</strong>
           <span>{state.portable ? '可前往 GitHub Release 下载最新版' : `当前版本 ${state.currentVersion || '-'}`}</span>
         </div>
@@ -149,7 +149,7 @@ export default function AppUpdater() {
 
     return (
       <div className="app-update-message">
-        <WarningOutlined className="app-update-hero-icon app-update-warning" />
+        <AlertTriangle size={30} strokeWidth={1.6} className="app-update-hero-icon app-update-warning" />
         <strong>检查更新失败</strong>
         <span className="app-update-error">{state.error || '请稍后重试'}</span>
       </div>
@@ -162,7 +162,7 @@ export default function AppUpdater() {
         <>
           <Button onClick={() => void api.updater.openRelease()}>查看 Release</Button>
           <Button onClick={() => setOpen(false)}>稍后提醒</Button>
-          <Button variant="primary" icon={<DownloadOutlined />} onClick={() => void api.updater.download()}>下载更新</Button>
+          <Button variant="primary" icon={<Download size={13.5} strokeWidth={1.8} />} onClick={() => void api.updater.download()}>下载更新</Button>
         </>
       )
     }
@@ -170,7 +170,7 @@ export default function AppUpdater() {
       return (
         <>
           <Button onClick={() => setOpen(false)}>稍后重启</Button>
-          <Button variant="primary" icon={<RocketOutlined />} onClick={() => void api.updater.install()}>重启并安装</Button>
+          <Button variant="primary" icon={<Rocket size={13.5} strokeWidth={1.8} />} onClick={() => void api.updater.install()}>重启并安装</Button>
         </>
       )
     }
@@ -183,7 +183,7 @@ export default function AppUpdater() {
           <Button onClick={() => void api.updater.openRelease()}>查看 Release</Button>
         )}
         {state.status !== 'unsupported' && (
-          <Button variant="primary" icon={<ReloadOutlined />} onClick={() => void api.updater.check()}>重新检查</Button>
+          <Button variant="primary" icon={<RefreshCw size={13} strokeWidth={1.8} />} onClick={() => void api.updater.check()}>重新检查</Button>
         )}
         <Button onClick={() => setOpen(false)}>关闭</Button>
       </>

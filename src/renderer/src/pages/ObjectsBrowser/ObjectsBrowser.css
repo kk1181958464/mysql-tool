@@ -1,4 +1,4 @@
-/* ===== Objects Browser (Quiet Luxury Minimalist) ===== */
+/* ===== Objects Browser (Apple iOS Minimalist) ===== */
 .obj-page {
   height: 100%;
   display: flex;
@@ -9,18 +9,19 @@
 
 .obj-drop-overlay {
   position: absolute;
-  inset: 12px;
-  background: color-mix(in srgb, var(--bg-base) 92%, transparent);
-  backdrop-filter: blur(4px);
-  border: 1.5px dashed var(--text-muted);
-  border-radius: 10px;
+  inset: 14px;
+  background: color-mix(in srgb, var(--bg-base) 90%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 2px dashed var(--accent);
+  border-radius: 16px;
   z-index: 10;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 14px;
-  font-weight: 500;
-  color: var(--text-primary);
+  font-weight: 600;
+  color: var(--accent);
   pointer-events: none;
   animation: fade-in var(--dur-fast) ease;
 }
@@ -30,7 +31,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  height: 48px;
+  height: 56px;
   padding: 0 20px;
   border-bottom: 1px solid var(--border-light);
   background: var(--bg-base);
@@ -45,7 +46,7 @@
 }
 
 .obj-title {
-  font-size: 14.5px;
+  font-size: 16px;
   font-weight: 600;
   letter-spacing: -0.02em;
   color: var(--text-primary);
@@ -56,11 +57,12 @@
 
 .obj-count {
   font-size: 11px;
-  color: var(--text-muted);
-  background: var(--bg-inset);
-  border: 1px solid var(--border-light);
-  padding: 1px 7px;
-  border-radius: 99px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--accent-bg);
+  border: none;
+  padding: 2px 9px;
+  border-radius: 9999px;
   font-variant-numeric: tabular-nums;
   flex-shrink: 0;
 }
@@ -68,7 +70,7 @@
 .obj-header-right {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   flex-shrink: 0;
 }
 
@@ -76,11 +78,11 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  width: 176px;
-  height: 26px;
-  padding: 0 6px 0 9px;
+  width: 192px;
+  height: 30px;
+  padding: 0 8px 0 12px;
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: 9999px;
   background: var(--bg-inset);
   color: var(--text-muted);
   font-size: 12px;
@@ -88,8 +90,8 @@
 }
 
 .obj-search:focus-within {
-  width: 220px;
-  background: var(--bg-base);
+  width: 236px;
+  background: var(--bg-surface);
   border-color: var(--border-focus);
   box-shadow: var(--focus-ring);
 }
@@ -115,7 +117,7 @@
   width: 18px;
   height: 18px;
   border: none;
-  border-radius: 4px;
+  border-radius: 9999px;
   background: transparent;
   color: var(--text-muted);
   font-size: 10px;
@@ -129,20 +131,20 @@
 
 .obj-segmented {
   display: inline-flex;
-  padding: 2px;
-  border-radius: 8px;
+  padding: 3px;
+  border-radius: 9999px;
   background: var(--bg-inset);
-  border: 1px solid var(--border-light);
+  border: none;
 }
 
 .obj-segmented button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 20px;
+  width: 28px;
+  height: 24px;
   border: none;
-  border-radius: 5px;
+  border-radius: 9999px;
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
@@ -156,8 +158,8 @@
 
 .obj-segmented button.active {
   color: var(--text-primary);
-  background: var(--bg-base);
-  box-shadow: var(--shadow-sm);
+  background: var(--bg-surface);
+  box-shadow: var(--pill-shadow);
 }
 
 .obj-toolbar {
@@ -172,8 +174,8 @@
 
 .obj-toolbar-sep {
   width: 1px;
-  height: 14px;
-  margin: 0 4px;
+  height: 16px;
+  margin: 0 2px;
   background: var(--border-light);
 }
 
@@ -189,10 +191,10 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
-  height: 26px;
-  padding: 0 10px;
-  border: 1px solid color-mix(in srgb, var(--error) 24%, transparent);
-  border-radius: 7px;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 9999px;
   background: var(--error-bg);
   color: var(--error);
   font-family: inherit;
@@ -200,7 +202,7 @@
   font-weight: 500;
   line-height: 1;
   cursor: pointer;
-  transition: background-color var(--transition), border-color var(--transition);
+  transition: background-color var(--transition), transform var(--dur-fast) var(--ease-out);
 }
 
 .obj-danger-btn .anticon {
@@ -211,8 +213,11 @@
 }
 
 .obj-danger-btn:hover {
-  background: color-mix(in srgb, var(--error) 18%, transparent);
-  border-color: color-mix(in srgb, var(--error) 45%, transparent);
+  background: color-mix(in srgb, var(--error) 20%, transparent);
+}
+
+.obj-danger-btn:active {
+  transform: scale(0.97);
 }
 
 .obj-error-wrap {
@@ -256,10 +261,11 @@
 .obj-name-cell {
   display: inline-flex;
   align-items: center;
+  gap: 8px;
   white-space: nowrap;
   color: var(--text-primary);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 500;
   letter-spacing: -0.015em;
   cursor: pointer;
@@ -267,8 +273,14 @@
 
 .obj-name-icon {
   color: var(--text-muted);
-  opacity: 0.6;
+  opacity: 0.72;
   flex-shrink: 0;
+  transition: color var(--transition), opacity var(--transition);
+}
+
+.obj-row-selected .obj-name-icon {
+  color: var(--accent);
+  opacity: 1;
 }
 
 .obj-num-cell {
@@ -288,14 +300,15 @@
 .obj-engine-pill {
   display: inline-flex;
   align-items: center;
-  height: 19px;
-  padding: 0 6px;
-  border-radius: 5px;
-  border: 1px solid var(--border);
+  height: 21px;
+  padding: 0 9px;
+  border-radius: 9999px;
+  border: none;
   background: var(--bg-inset);
   color: var(--text-secondary);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11px;
+  font-weight: 500;
   line-height: 1;
 }
 
@@ -329,22 +342,29 @@
 }
 
 .obj-card {
-  background: var(--bg-base);
+  background: var(--bg-surface);
   border: 1px solid var(--border-light);
-  border-radius: 10px;
-  padding: 15px 16px;
+  border-radius: 16px;
+  padding: 16px 18px;
   cursor: pointer;
-  transition: border-color var(--transition), background-color var(--transition), box-shadow var(--transition);
+  box-shadow: var(--shadow-sm);
+  transition: border-color var(--transition), background-color var(--transition), box-shadow var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
 }
 
 .obj-card:hover {
   border-color: var(--border);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow);
+  transform: translateY(-1px);
 }
 
 .obj-card.selected {
-  background: var(--bg-active);
-  border-color: var(--border);
+  background: var(--accent-bg);
+  border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+}
+
+.obj-card.selected .obj-name-icon {
+  color: var(--accent);
+  opacity: 1;
 }
 
 .obj-card-head {

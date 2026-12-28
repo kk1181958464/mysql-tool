@@ -48,8 +48,8 @@ const cellStyle: React.CSSProperties = {
   display: 'block',
   minHeight: 22,
   margin: '-3px -6px',
-  padding: '3px 6px',
-  borderRadius: 5,
+  padding: '3px 7px',
+  borderRadius: 8,
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
@@ -82,10 +82,10 @@ const editingCellStyle: React.CSSProperties = {
   fontSize: 12, color: 'var(--text-primary)', margin: '-3px -6px', padding: '1px 2px', minHeight: 22,
 }
 const editInputStyle: React.CSSProperties = {
-  width: '100%', padding: '2px 6px', border: '1px solid var(--border-focus)',
+  width: '100%', padding: '2px 7px', border: '1px solid var(--border-focus)',
   boxShadow: 'var(--focus-ring)',
-  borderRadius: 5, background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: 12,
-  outline: 'none', fontFamily: 'Consolas, Monaco, monospace',
+  borderRadius: 8, background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: 12,
+  outline: 'none', fontFamily: 'var(--font-mono)',
 }
 const placeholderStyle: React.CSSProperties = { color: 'var(--text-muted)' }
 

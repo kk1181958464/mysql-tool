@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { Input, Switch } from '../../components/ui'
-import { FolderOpenOutlined, InfoCircleOutlined } from '@ant-design/icons'
+import { FolderOpen, Info } from 'lucide-react'
 import { SecretInput } from './SecretInput'
 import { FormField, FormSection } from './FormField'
 
@@ -34,7 +34,7 @@ export const SSHConfig: React.FC<Props> = ({ form, updateField }) => {
       {form.sshEnabled && (
         <>
           <div className="cm-tip">
-            <InfoCircleOutlined />
+            <Info size={14} strokeWidth={1.8} style={{ flexShrink: 0, marginTop: 2 }} />
             <span>「常规」中的主机地址是从 SSH 服务器访问 MySQL 的地址，通常填写 127.0.0.1。</span>
           </div>
           <FormSection title="SSH 服务器" columns={4}>
@@ -66,7 +66,7 @@ export const SSHConfig: React.FC<Props> = ({ form, updateField }) => {
                 <FormField label="私钥文件" span={2}>
                   <div className="cm-file-input">
                     <Input value={form.sshPrivateKey || ''} readOnly placeholder="选择私钥文件（如 id_rsa、id_ed25519）" />
-                    <button type="button" className="ui-btn ui-btn-default ui-btn-medium" onClick={pickFile}><FolderOpenOutlined /> 选择</button>
+                    <button type="button" className="ui-btn ui-btn-default ui-btn-medium" onClick={pickFile}><FolderOpen size={13.5} strokeWidth={1.75} /> 选择</button>
                   </div>
                 </FormField>
                 <FormField label="私钥密码" span={2}>

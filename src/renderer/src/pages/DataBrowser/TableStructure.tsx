@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import '../TableDesigner/TableDesigner.css'
 import { Tabs, Table, Button, toast } from '../../components/ui'
-import { CopyOutlined, ArrowRightOutlined, NodeIndexOutlined, LinkOutlined } from '@ant-design/icons'
+import { Copy, ArrowRight, ListTree, Link2 } from 'lucide-react'
 import { useDatabaseStore } from '../../stores/database.store'
 import { api } from '../../utils/ipc'
 import type { ColumnDetail, IndexInfo, ForeignKeyInfo } from '../../../../shared/types/metadata'
@@ -120,7 +120,7 @@ export const TableStructure: React.FC<Props> = ({ connectionId, database, table 
                 })}
                 {indexes.length === 0 && (
                   <div className="td-empty td-empty-sm">
-                    <NodeIndexOutlined className="td-empty-icon" />
+                    <ListTree size={28} strokeWidth={1.5} className="td-empty-icon" />
                     <div className="td-empty-title">没有索引</div>
                   </div>
                 )}
@@ -141,7 +141,7 @@ export const TableStructure: React.FC<Props> = ({ connectionId, database, table 
                       </div>
                       <div className="td-fk-map">
                         <span className="td-chips">{fk.columns.map((c) => <span key={c} className="td-col-chip">{c}</span>)}</span>
-                        <ArrowRightOutlined className="td-fk-arrow" />
+                        <ArrowRight size={13} strokeWidth={1.8} className="td-fk-arrow" />
                         <span className="td-fk-target">{fk.referencedTable}</span>
                         <span className="td-chips">{fk.referencedColumns.map((c) => <span key={c} className="td-col-chip">{c}</span>)}</span>
                       </div>
@@ -151,7 +151,7 @@ export const TableStructure: React.FC<Props> = ({ connectionId, database, table 
                 ))}
                 {foreignKeys.length === 0 && (
                   <div className="td-empty td-empty-sm">
-                    <LinkOutlined className="td-empty-icon" />
+                    <Link2 size={28} strokeWidth={1.5} className="td-empty-icon" />
                     <div className="td-empty-title">没有外键</div>
                   </div>
                 )}
@@ -165,7 +165,7 @@ export const TableStructure: React.FC<Props> = ({ connectionId, database, table 
               <div className="td-preview">
                 <div className="td-preview-head">
                   <span>CREATE TABLE 语句</span>
-                  <Button size="small" variant="text" icon={<CopyOutlined />} disabled={!ddl} onClick={copyDdl}>复制</Button>
+                  <Button size="small" variant="text" icon={<Copy size={13} strokeWidth={1.75} />} disabled={!ddl} onClick={copyDdl}>复制</Button>
                 </div>
                 {ddl ? <pre className="td-preview-code">{ddl}</pre> : <div className="td-preview-msg">{loadError ? '加载失败' : '加载中…'}</div>}
               </div>

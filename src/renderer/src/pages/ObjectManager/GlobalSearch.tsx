@@ -1,18 +1,18 @@
 import React, { useState, useCallback } from 'react'
 import { Input, Tag, Checkbox, Space, Empty, Spin } from '../../components/ui'
-import { TableOutlined, EyeOutlined, FunctionOutlined, ThunderboltOutlined, ClockCircleOutlined } from '@ant-design/icons'
+import { Table2, Eye, Code2, Zap, Clock } from 'lucide-react'
 import type { ObjectSearchResult } from '../../../../shared/types/metadata'
 import { useConnectionStore } from '../../stores/connection.store'
 import { useAppStore } from '../../stores/app.store'
 import { api } from '../../utils/ipc'
 
 const TYPE_CONFIG: Record<string, { type: string; icon: React.ReactNode }> = {
-  TABLE: { type: 'primary', icon: <TableOutlined /> },
-  VIEW: { type: 'success', icon: <EyeOutlined /> },
-  PROCEDURE: { type: 'warning', icon: <FunctionOutlined /> },
-  FUNCTION: { type: 'default', icon: <FunctionOutlined /> },
-  TRIGGER: { type: 'warning', icon: <ThunderboltOutlined /> },
-  EVENT: { type: 'error', icon: <ClockCircleOutlined /> },
+  TABLE: { type: 'primary', icon: <Table2 size={12.5} strokeWidth={1.75} /> },
+  VIEW: { type: 'success', icon: <Eye size={12.5} strokeWidth={1.75} /> },
+  PROCEDURE: { type: 'warning', icon: <Code2 size={12.5} strokeWidth={1.75} /> },
+  FUNCTION: { type: 'default', icon: <Code2 size={12.5} strokeWidth={1.75} /> },
+  TRIGGER: { type: 'warning', icon: <Zap size={12.5} strokeWidth={1.75} /> },
+  EVENT: { type: 'error', icon: <Clock size={12.5} strokeWidth={1.75} /> },
 }
 
 const ALL_TYPES = Object.keys(TYPE_CONFIG)
@@ -74,9 +74,9 @@ const GlobalSearch: React.FC = () => {
               </h4>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                 {items.map((item) => (
-                  <div key={item.name} style={{ padding: '8px 12px', background: 'var(--bg-hover)', borderRadius: 4, display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <div key={item.name} style={{ padding: '9px 14px', background: 'var(--bg-inset)', borderRadius: 11, display: 'flex', alignItems: 'center', gap: 8 }}>
                     {TYPE_CONFIG[item.type].icon}
-                    <span style={{ fontWeight: 500 }}>{item.name}</span>
+                    <span style={{ fontWeight: 500, fontFamily: 'var(--font-mono)' }}>{item.name}</span>
                     <Tag type={TYPE_CONFIG[item.type].type as any} style={{ fontSize: 10 }}>{item.type}</Tag>
                     {item.comment && <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>{item.comment}</span>}
                   </div>

@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { Button, Table, Tag, Alert, Card, Space } from '../../components/ui'
-import { BulbOutlined, CheckOutlined } from '@ant-design/icons'
+import { Lightbulb, Check } from 'lucide-react'
 import type { ExplainResult } from '../../../../shared/types/query'
 import { useConnectionStore } from '../../stores/connection.store'
 import { useAppStore } from '../../stores/app.store'
@@ -75,17 +75,17 @@ const IndexAdvisor: React.FC = () => {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ display: 'flex', gap: 8 }}>
-        <textarea value={sql} onChange={(e) => setSql(e.target.value)} placeholder="粘贴慢查询 SQL..." className="ui-input" style={{ flex: 1, minHeight: 80, padding: 8, fontFamily: 'monospace', fontSize: 13, resize: 'vertical' }} />
-        <Button type="primary" onClick={analyze} disabled={loading}><BulbOutlined /> {loading ? '分析中...' : '分析'}</Button>
+        <textarea value={sql} onChange={(e) => setSql(e.target.value)} placeholder="粘贴慢查询 SQL..." className="ui-input" style={{ flex: 1, minHeight: 84, padding: '10px 12px', borderRadius: 12, background: 'var(--bg-editor)', border: '1px solid var(--border-light)', fontFamily: 'var(--font-mono)', fontSize: 13, resize: 'vertical' }} />
+        <Button type="primary" onClick={analyze} disabled={loading}><Lightbulb size={13.5} strokeWidth={1.8} /> {loading ? '分析中...' : '分析'}</Button>
       </div>
       {error && <ErrorNotice key={error} error={error} onClose={() => setError(null)} />}
       {explainResults.length > 0 && <Card title="EXPLAIN 结果" size="small"><Table dataSource={explainResults} columns={explainColumns} rowKey={(r) => `${r.id}-${r.table}`} size="small" /></Card>}
       {suggestions.length > 0 && (
-        <Card title={<span><BulbOutlined /> 索引建议</span>} size="small">
+        <Card title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Lightbulb size={14} strokeWidth={1.8} /> 索引建议</span>} size="small">
           {suggestions.map((s, i) => (
-            <div key={i} style={{ padding: 12, borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div><Tag type="primary">{s.table}</Tag> {s.reason}<div style={{ fontFamily: 'monospace', fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>{s.sql}</div></div>
-              <Button type="primary" size="small" onClick={() => applyIndex(s)} disabled={applying === s.sql}><CheckOutlined /> {applying === s.sql ? '应用中...' : '应用'}</Button>
+            <div key={i} style={{ padding: 12, borderBottom: '1px solid var(--border-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+              <div><Tag type="primary">{s.table}</Tag> {s.reason}<div style={{ fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>{s.sql}</div></div>
+              <Button type="primary" size="small" onClick={() => applyIndex(s)} disabled={applying === s.sql}><Check size={13} strokeWidth={2} /> {applying === s.sql ? '应用中...' : '应用'}</Button>
             </div>
           ))}
         </Card>

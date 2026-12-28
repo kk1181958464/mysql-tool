@@ -76,7 +76,7 @@ export const StructureDiff: React.FC<Props> = ({ open, onClose, original, curren
   }
 
   const renderCol = (col: ColumnDesign, bg: string) => (
-    <div key={col.name} style={{ padding: '2px 8px', background: bg, borderRadius: 2, marginBottom: 2, fontSize: 12 }}>
+    <div key={col.name} style={{ padding: '4px 10px', background: bg, borderRadius: 8, marginBottom: 4, fontSize: 12 }}>
       <code>{col.name}</code> {col.type}{col.length ? `(${col.length})` : ''} {col.nullable ? 'NULL' : 'NOT NULL'}
     </div>
   )
@@ -111,7 +111,7 @@ export const StructureDiff: React.FC<Props> = ({ open, onClose, original, curren
       </div>
       <div>
         <strong>ALTER SQL:</strong>
-        <pre style={{ background: 'var(--bg-hover)', padding: 12, borderRadius: 4, overflow: 'auto', fontSize: 12, fontFamily: 'monospace', maxHeight: 300, marginTop: 8 }}>
+        <pre style={{ background: 'var(--bg-editor)', border: '1px solid var(--border-light)', padding: 14, borderRadius: 12, overflow: 'auto', fontSize: 12, fontFamily: 'var(--font-mono)', maxHeight: 300, marginTop: 8 }}>
           {alterSQL}
         </pre>
       </div>

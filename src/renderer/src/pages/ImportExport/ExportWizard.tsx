@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react'
 import { Button, Select, Card, Input, Switch, Alert, Space, Checkbox } from '../../components/ui'
-import { ArrowLeftOutlined } from '@ant-design/icons'
+import { ArrowLeft } from 'lucide-react'
 import { useConnectionStore } from '../../stores/connection.store'
 import { useDatabaseStore } from '../../stores/database.store'
 import { api } from '../../utils/ipc'
@@ -131,7 +131,7 @@ const ExportWizard: React.FC<Props> = ({ onBack }) => {
           <div style={{ display: 'flex', gap: 16 }}>
             {(['csv', 'json', 'sql', 'excel'] as const).map((f) => (
               <div key={f} onClick={() => { if (!(sourceType === 'sql' && f === 'sql')) setFormat(f) }}
-                style={{ width: 100, height: 80, display: 'flex', alignItems: 'center', justifyContent: 'center', border: `2px solid ${format === f ? 'var(--accent)' : 'var(--border)'}`, borderRadius: 8, cursor: sourceType === 'sql' && f === 'sql' ? 'not-allowed' : 'pointer', opacity: sourceType === 'sql' && f === 'sql' ? 0.45 : 1, background: format === f ? 'var(--bg-hover)' : 'transparent', fontWeight: format === f ? 600 : 400 }}>
+                style={{ width: 108, height: 82, display: 'flex', alignItems: 'center', justifyContent: 'center', border: `1.5px solid ${format === f ? 'var(--accent)' : 'var(--border-light)'}`, borderRadius: 14, cursor: sourceType === 'sql' && f === 'sql' ? 'not-allowed' : 'pointer', opacity: sourceType === 'sql' && f === 'sql' ? 0.45 : 1, background: format === f ? 'var(--accent-bg)' : 'var(--bg-inset)', color: format === f ? 'var(--accent)' : 'var(--text-primary)', fontWeight: format === f ? 600 : 500, transition: 'all var(--transition)' }}>
                 {f.toUpperCase()}
               </div>
             ))}
@@ -178,8 +178,8 @@ const ExportWizard: React.FC<Props> = ({ onBack }) => {
           <div style={{ textAlign: 'center', padding: 24 }}>
             {!result ? (
               <>
-                <div style={{ width: '100%', height: 8, background: 'var(--bg-hover)', borderRadius: 4, marginBottom: 16 }}>
-                  <div style={{ width: `${progress}%`, height: '100%', background: 'var(--accent)', borderRadius: 4, transition: 'width 0.3s' }} />
+                <div style={{ width: '100%', height: 7, background: 'var(--bg-inset)', borderRadius: 9999, overflow: 'hidden', marginBottom: 16 }}>
+                  <div style={{ width: `${progress}%`, height: '100%', background: 'var(--accent)', borderRadius: 9999, transition: 'width 0.3s' }} />
                 </div>
                 <div style={{ marginBottom: 12, color: 'var(--text-secondary)', fontSize: 12 }}>{progressText} {progress}%</div>
                 <Space>
@@ -202,7 +202,7 @@ const ExportWizard: React.FC<Props> = ({ onBack }) => {
         目标连接 <strong>{connectionName || '未选择'}</strong>
         {switched && <span>· 侧栏已切换，本向导仍作用于该连接</span>}
       </div>
-      <Button icon={<ArrowLeftOutlined />} onClick={onBack} style={{ marginBottom: 16 }}>返回</Button>
+      <Button icon={<ArrowLeft size={13.5} strokeWidth={1.8} />} onClick={onBack} style={{ marginBottom: 16 }}>返回</Button>
       <div style={{ display: 'flex', marginBottom: 24 }}>
         {stepTitles.map((t, i) => (
           <div key={i} style={{ flex: 1, textAlign: 'center' }}>

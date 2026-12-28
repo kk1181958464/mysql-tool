@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Settings, Minus, Square, Copy, X } from 'lucide-react'
-import { Modal, Button } from '../ui'
+import { Modal, Button, Checkbox } from '../ui'
 import { api } from '../../utils/ipc'
 import SettingsModal from '../SettingsModal'
 import AppUpdater from '../AppUpdater'
@@ -60,10 +60,9 @@ export function WindowControls() {
             <Button variant="default" onClick={() => doClose('minimize')}>最小化到托盘</Button>
             <Button variant="danger" onClick={() => doClose('quit')}>退出程序</Button>
           </div>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text-muted)', cursor: 'pointer' }}>
-            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-            记住我的选择
-          </label>
+          <Checkbox checked={remember} onChange={setRemember}>
+            <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>记住我的选择</span>
+          </Checkbox>
         </div>
       </Modal>
 

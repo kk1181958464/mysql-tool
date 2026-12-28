@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { Button, Tooltip, toast } from '../../components/ui'
-import { CloseOutlined, LeftOutlined, RightOutlined, CopyOutlined } from '@ant-design/icons'
+import { X, ChevronLeft, ChevronRight, Copy } from 'lucide-react'
 import type { ColumnDetail } from '../../../../shared/types/metadata'
 
 interface Props {
@@ -58,10 +58,10 @@ export function RowDetailPanel({ record, rowLabel, columns, details, pending, ed
           <span>行详情</span>
           <span className="db-detail-sub">{record ? rowLabel : '未选择'}</span>
         </div>
-        <Tooltip title="上一行" placement="bottom"><Button size="small" variant="text" icon={<LeftOutlined />} disabled={!hasPrev} onClick={onPrev} /></Tooltip>
-        <Tooltip title="下一行" placement="bottom"><Button size="small" variant="text" icon={<RightOutlined />} disabled={!hasNext} onClick={onNext} /></Tooltip>
-        <Tooltip title="复制为 JSON" placement="bottom"><Button size="small" variant="text" icon={<CopyOutlined />} disabled={!record} onClick={copyJson} /></Tooltip>
-        <Tooltip title="关闭" placement="bottom"><Button size="small" variant="text" icon={<CloseOutlined />} onClick={onClose} /></Tooltip>
+        <Tooltip title="上一行" placement="bottom"><Button size="small" variant="text" icon={<ChevronLeft size={14} strokeWidth={1.8} />} disabled={!hasPrev} onClick={onPrev} /></Tooltip>
+        <Tooltip title="下一行" placement="bottom"><Button size="small" variant="text" icon={<ChevronRight size={14} strokeWidth={1.8} />} disabled={!hasNext} onClick={onNext} /></Tooltip>
+        <Tooltip title="复制为 JSON" placement="bottom"><Button size="small" variant="text" icon={<Copy size={13} strokeWidth={1.75} />} disabled={!record} onClick={copyJson} /></Tooltip>
+        <Tooltip title="关闭" placement="bottom"><Button size="small" variant="text" icon={<X size={14} strokeWidth={1.8} />} onClick={onClose} /></Tooltip>
       </div>
       {record ? (
         <>

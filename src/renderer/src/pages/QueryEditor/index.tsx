@@ -790,18 +790,18 @@ const QueryEditor: React.FC<Props> = ({ tabId }) => {
           options={dbOptions}
         />
         <Tooltip title="格式化 SQL">
-          <Button size="small" variant="text" onClick={handleFormat}>
-            <Wand2 size={13} strokeWidth={1.7} /> 格式化
+          <Button size="small" variant="default" onClick={handleFormat}>
+            <Wand2 size={13} strokeWidth={1.75} /> 格式化
           </Button>
         </Tooltip>
         <Tooltip title={executeBlockedReason || 'Explain 当前语句或选区'}>
-          <Button size="small" variant="text" onClick={handleExplain} disabled={tab.isExecuting || !hasSql || !hasValidDatabase}>
-            <ScanSearch size={13.5} strokeWidth={1.7} /> Explain
+          <Button size="small" variant="default" onClick={handleExplain} disabled={tab.isExecuting || !hasSql || !hasValidDatabase}>
+            <ScanSearch size={13.5} strokeWidth={1.75} /> Explain
           </Button>
         </Tooltip>
         <Tooltip title="代码片段">
-          <Button size="small" variant="text" onClick={() => setSnippetOpen(true)}>
-            <BookMarked size={13} strokeWidth={1.7} /> 片段
+          <Button size="small" variant="default" onClick={() => setSnippetOpen(true)}>
+            <BookMarked size={13} strokeWidth={1.75} /> 片段
           </Button>
         </Tooltip>
         {!hasValidDatabase && (
@@ -823,10 +823,11 @@ const QueryEditor: React.FC<Props> = ({ tabId }) => {
           <Tooltip title={executeBlockedReason || '执行全部脚本 (F5)'}>
             <Button
               size="small"
+              className="qe-tinted-btn"
               onClick={() => handleExecute('all')}
               disabled={tab.isExecuting || !hasSql || !hasValidDatabase}
             >
-              <ListVideo size={13} strokeWidth={1.7} /> 全部
+              <ListVideo size={13} strokeWidth={1.75} /> 全部
             </Button>
           </Tooltip>
           <Tooltip title={executeBlockedReason || '执行当前语句或选区 (Ctrl+Enter)'}>

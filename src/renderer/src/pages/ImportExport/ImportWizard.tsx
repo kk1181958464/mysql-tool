@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react'
 import { Button, Table, Select, Input, Switch, Alert, Card, Space, toast } from '../../components/ui'
-import { ArrowLeftOutlined, UploadOutlined } from '@ant-design/icons'
+import { ArrowLeft, Upload } from 'lucide-react'
 import { useConnectionStore } from '../../stores/connection.store'
 import { useDatabaseStore } from '../../stores/database.store'
 import { api } from '../../utils/ipc'
@@ -126,7 +126,7 @@ const ImportWizard: React.FC<Props> = ({ onBack }) => {
       case 0:
         return (
           <div style={{ padding: 24, textAlign: 'center' }}>
-            <Button icon={<UploadOutlined />} size="large" onClick={handleFileSelect}>选择文件</Button>
+            <Button icon={<Upload size={15} strokeWidth={1.8} />} size="large" onClick={handleFileSelect}>选择文件</Button>
             {filePath && <p style={{ marginTop: 12 }}>已选择: {filePath} ({fileType.toUpperCase()})</p>}
           </div>
         )
@@ -187,8 +187,8 @@ const ImportWizard: React.FC<Props> = ({ onBack }) => {
           <div style={{ textAlign: 'center', padding: 24 }}>
             {!result ? (
               <>
-                <div style={{ width: '100%', height: 8, background: 'var(--bg-hover)', borderRadius: 4, marginBottom: 16 }}>
-                  <div style={{ width: `${progress}%`, height: '100%', background: 'var(--accent)', borderRadius: 4, transition: 'width 0.3s' }} />
+                <div style={{ width: '100%', height: 7, background: 'var(--bg-inset)', borderRadius: 9999, overflow: 'hidden', marginBottom: 16 }}>
+                  <div style={{ width: `${progress}%`, height: '100%', background: 'var(--accent)', borderRadius: 9999, transition: 'width 0.3s' }} />
                 </div>
                 <div style={{ marginBottom: 12, color: 'var(--text-secondary)', fontSize: 12 }}>
                   {progressStage} {progress}%{progressErrors > 0 ? `，错误 ${progressErrors}` : ''}
@@ -215,7 +215,7 @@ const ImportWizard: React.FC<Props> = ({ onBack }) => {
         目标连接 <strong>{connectionName || '未选择'}</strong>
         {switched && <span>· 侧栏已切换，本向导仍作用于该连接</span>}
       </div>
-      <Button icon={<ArrowLeftOutlined />} onClick={onBack} style={{ marginBottom: 16 }}>返回</Button>
+      <Button icon={<ArrowLeft size={13.5} strokeWidth={1.8} />} onClick={onBack} style={{ marginBottom: 16 }}>返回</Button>
       <div style={{ display: 'flex', marginBottom: 24 }}>
         {stepTitles.map((t, i) => (
           <div key={i} style={{ flex: 1, textAlign: 'center' }}>

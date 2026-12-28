@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { Button, Table, Tag, Alert, Card, Space } from '../../components/ui'
-import { ThunderboltOutlined, WarningOutlined } from '@ant-design/icons'
+import { Zap } from 'lucide-react'
 import type { ExplainResult } from '../../../../shared/types/query'
 import { useConnectionStore } from '../../stores/connection.store'
 import { useAppStore } from '../../stores/app.store'
@@ -70,7 +70,7 @@ const ExplainView: React.FC = () => {
         />
         <div className="sql-input-card-foot">
           <span>Ctrl+Enter 运行，查看 MySQL 如何执行这条语句</span>
-          <Button type="primary" size="small" onClick={runExplain} loading={loading} icon={<ThunderboltOutlined />}>
+          <Button type="primary" size="small" onClick={runExplain} loading={loading} icon={<Zap size={13} strokeWidth={1.85} />}>
             {loading ? '分析中' : '分析执行计划'}
           </Button>
         </div>
@@ -88,7 +88,7 @@ const ExplainView: React.FC = () => {
           <Card title="查询计划树" size="small">
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {results.map((r, i) => (
-                <div key={i} style={{ marginLeft: i * 24, padding: 8, border: '1px solid var(--border)', borderRadius: 6, borderLeft: `3px solid ${r.type === 'ALL' ? 'var(--error)' : 'var(--accent)'}` }}>
+                <div key={i} style={{ marginLeft: i * 24, padding: '10px 14px', border: '1px solid var(--border-light)', borderRadius: 12, background: 'var(--bg-inset)', borderLeft: `3.5px solid ${r.type === 'ALL' ? 'var(--error)' : 'var(--accent)'}` }}>
                   <Space>
                     <Tag type={ACCESS_TYPE_COLORS[r.type] || 'default'}>{r.type}</Tag>
                     <strong>{r.table}</strong>

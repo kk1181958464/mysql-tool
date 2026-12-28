@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react'
 import { Table, Button, Modal, Space, Tag, Select, Switch, Input, Alert, Popconfirm, Toast } from '../../components/ui'
-import { PlusOutlined, ArrowLeftOutlined, DeleteOutlined, EditOutlined } from '@ant-design/icons'
+import { Plus, ArrowLeft, Trash2, Pencil } from 'lucide-react'
 import type { BackupSchedule as ScheduleType } from '../../../../shared/types/table-design'
 import { useConnectionStore } from '../../stores/connection.store'
 import { useDatabaseStore } from '../../stores/database.store'
@@ -95,9 +95,9 @@ const BackupSchedule: React.FC<Props> = ({ onBack }) => {
     { title: '状态', dataIndex: 'isActive', key: 'isActive', width: 80, render: (v: boolean, r: ScheduleType) => <Switch checked={v} onChange={(checked) => toggle(r.id, checked)} /> },
     { title: '操作', key: 'action', width: 140, render: (_: any, r: ScheduleType) => (
       <Space>
-        <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(r)}>编辑</Button>
+        <Button size="small" icon={<Pencil size={12.5} strokeWidth={1.75} />} onClick={() => openEdit(r)}>编辑</Button>
         <Popconfirm title="确定删除此定时备份？" onConfirm={() => remove(r.id)}>
-          <Button size="small" danger icon={<DeleteOutlined />}>删除</Button>
+          <Button size="small" danger icon={<Trash2 size={12.5} strokeWidth={1.75} />}>删除</Button>
         </Popconfirm>
       </Space>
     )},
@@ -109,8 +109,8 @@ const BackupSchedule: React.FC<Props> = ({ onBack }) => {
       {error && <ErrorNotice key={error} error={error} onClose={() => setError(null)} style={{ marginBottom: 12 }} />}
       <Toast open={Boolean(success)} message={success} type="success" />
       <Space style={{ marginBottom: 16 }}>
-        <Button icon={<ArrowLeftOutlined />} onClick={onBack}>返回</Button>
-        <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>添加定时备份</Button>
+        <Button icon={<ArrowLeft size={13.5} strokeWidth={1.8} />} onClick={onBack}>返回</Button>
+        <Button type="primary" icon={<Plus size={13.5} strokeWidth={2} />} onClick={openCreate}>添加定时备份</Button>
       </Space>
 
       <Table dataSource={schedules} columns={columns} rowKey="id" loading={loading} size="small" />

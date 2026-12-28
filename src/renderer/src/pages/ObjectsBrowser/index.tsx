@@ -646,7 +646,10 @@ export const ObjectsBrowser: React.FC<Props> = ({ connectionId, database }) => {
       dataIndex: 'name',
       width: 248,
       render: (v: string) => (
-        <span className="obj-name-cell">{v}</span>
+        <span className="obj-name-cell">
+          <Table2 size={13.5} strokeWidth={1.65} className="obj-name-icon" />
+          <span>{v}</span>
+        </span>
       )
     },
     {
@@ -696,11 +699,11 @@ export const ObjectsBrowser: React.FC<Props> = ({ connectionId, database }) => {
           <span className="obj-title" title={database}>{database}</span>
           <span className="obj-count">{mergedTables.length}</span>
           <span className="obj-toolbar-sep" />
-          <Button size="small" variant="text" onClick={handleImportSql} disabled={importing}>
-            <FileUp size={13} strokeWidth={1.7} /> {importing ? '导入中...' : '导入 SQL'}
+          <Button size="small" variant="default" onClick={handleImportSql} disabled={importing}>
+            <FileUp size={13} strokeWidth={1.75} /> {importing ? '导入中...' : '导入 SQL'}
           </Button>
-          <Button size="small" variant="text" onClick={handleRefresh}>
-            <RefreshCw size={12.5} strokeWidth={1.7} /> 刷新
+          <Button size="small" variant="default" onClick={handleRefresh}>
+            <RefreshCw size={12.5} strokeWidth={1.75} /> 刷新
           </Button>
           {validSelectedTableNames.length > 0 && (
             <>
@@ -798,6 +801,7 @@ export const ObjectsBrowser: React.FC<Props> = ({ connectionId, database }) => {
                 onClick: (e) => handleRowClick(record.name, e),
                 onDoubleClick: () => { window.getSelection()?.removeAllRanges(); handleOpen(record.name) },
                 onContextMenu: (e) => handleContextMenu(e, record.name),
+                className: selectedTables.has(record.name) ? 'obj-row-selected' : undefined,
                 style: selectedTables.has(record.name) ? { background: 'var(--row-selected-bg)' } : undefined,
               })}
             />
@@ -904,7 +908,7 @@ export const ObjectsBrowser: React.FC<Props> = ({ connectionId, database }) => {
             <input
               value={renameModal.newName}
               onChange={(e) => setRenameModal({ ...renameModal, newName: e.target.value })}
-              style={{ width: '100%', padding: '8px 12px', border: '1px solid var(--border)', borderRadius: 6, background: 'var(--bg-surface)', color: 'var(--text-primary)' }}
+              style={{ width: '100%', padding: '9px 12px', border: '1px solid var(--border)', borderRadius: 11, background: 'var(--bg-inset)', color: 'var(--text-primary)', outline: 'none' }}
               autoFocus
             />
           </div>
@@ -979,7 +983,7 @@ export const ObjectsBrowser: React.FC<Props> = ({ connectionId, database }) => {
             <textarea
               readOnly
               value={exportSql.sql}
-              style={{ width: '100%', height: 300, background: 'var(--bg-overlay)', color: 'var(--text-primary)', padding: 12, borderRadius: 6, border: '1px solid var(--border)', fontSize: 12, fontFamily: 'Consolas, Monaco, monospace', resize: 'vertical' }}
+              style={{ width: '100%', height: 300, background: 'var(--bg-editor)', color: 'var(--text-primary)', padding: 14, borderRadius: 12, border: '1px solid var(--border-light)', fontSize: 12, fontFamily: 'var(--font-mono)', resize: 'vertical' }}
             />
             {exportSql.includeData && (
               <div style={{ marginTop: 8, padding: '8px 12px', background: 'var(--bg-hover)', borderRadius: 6, fontSize: 12, color: 'var(--text-muted)' }}>
@@ -1061,8 +1065,10 @@ export const ObjectsBrowser: React.FC<Props> = ({ connectionId, database }) => {
           alignItems: 'center', justifyContent: 'center',
         }}>
           <div style={{
-            background: 'var(--bg-elevated)', borderRadius: 8, padding: '32px 40px',
-            textAlign: 'center', fontSize: 13, color: 'var(--text-primary)', minWidth: 300,
+            background: 'var(--bg-elevated)', borderRadius: 20, padding: '28px 36px',
+            backdropFilter: 'blur(22px) saturate(180%)',
+            border: '1px solid var(--border)',
+            textAlign: 'center', fontSize: 13, color: 'var(--text-primary)', minWidth: 320,
             boxShadow: 'var(--shadow-lg)', animation: 'modal-in var(--dur-slow) var(--ease-spring)',
           }}>
             <div style={{ marginBottom: 16, fontSize: 14, fontWeight: 500 }}>SQL 导入中...</div>

@@ -2,14 +2,14 @@ import React, { useState } from 'react'
 import { ConnAvatar } from '../../components/ConnAvatar'
 import { Input, Button, Tooltip, Modal } from '../../components/ui'
 import {
-  PlusOutlined,
-  CopyOutlined,
-  DeleteOutlined,
-  LinkOutlined,
-  DisconnectOutlined,
-  SearchOutlined,
-  DownOutlined,
-} from '@ant-design/icons'
+  Plus,
+  Copy,
+  Trash2,
+  Link2,
+  Unlink2,
+  Search,
+  ChevronDown,
+} from 'lucide-react'
 import { useConnectionStore } from '../../stores/connection.store'
 import type { ConnectionConfig } from '../../../../shared/types/connection'
 const uuid = () => crypto.randomUUID()
@@ -85,7 +85,7 @@ export const ConnectionList: React.FC<Props> = ({ onSelect, onNew, onClose, sele
     <div className="cm-list">
       <div className="cm-list-head">
         <Input
-          prefix={<SearchOutlined />}
+          prefix={<Search size={13} strokeWidth={1.8} />}
           placeholder="搜索名称或主机"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -93,7 +93,7 @@ export const ConnectionList: React.FC<Props> = ({ onSelect, onNew, onClose, sele
           onClear={() => setSearch('')}
         />
         <Tooltip title="新建连接" placement="bottom">
-          <button type="button" className="cm-new-btn" onClick={onNew}><PlusOutlined /></button>
+          <button type="button" className="cm-new-btn" onClick={onNew}><Plus size={16} strokeWidth={2.1} /></button>
         </Tooltip>
       </div>
       {error && <ErrorNotice key={error} error={error} onClose={() => setError('')} style={{ margin: '0 12px 8px' }} />}
@@ -104,7 +104,7 @@ export const ConnectionList: React.FC<Props> = ({ onSelect, onNew, onClose, sele
         {groupEntries.map(([group, items]) => (
           <div key={group} className="cm-group">
             <button type="button" className={`cm-group-head ${collapsed.has(group) ? 'collapsed' : ''}`} onClick={() => toggleGroup(group)}>
-              <DownOutlined className="cm-group-arrow" />
+              <ChevronDown size={12} strokeWidth={1.9} className="cm-group-arrow" />
               <span className="cm-group-name">{group}</span>
               <span className="cm-group-count">{items.length}</span>
             </button>
@@ -128,14 +128,14 @@ export const ConnectionList: React.FC<Props> = ({ onSelect, onNew, onClose, sele
                   <div className="cm-item-actions">
                     <Tooltip title={connected ? '断开' : '连接'}>
                       <button type="button" onClick={(e) => handleToggleConnect(item, e)}>
-                        {connected ? <DisconnectOutlined /> : <LinkOutlined />}
+                        {connected ? <Unlink2 size={13} strokeWidth={1.8} /> : <Link2 size={13} strokeWidth={1.8} />}
                       </button>
                     </Tooltip>
                     <Tooltip title="复制">
-                      <button type="button" onClick={(e) => handleDuplicate(item, e)}><CopyOutlined /></button>
+                      <button type="button" onClick={(e) => handleDuplicate(item, e)}><Copy size={12.5} strokeWidth={1.8} /></button>
                     </Tooltip>
                     <Tooltip title="删除">
-                      <button type="button" className="danger" onClick={(e) => { e.stopPropagation(); setPendingDelete(item) }}><DeleteOutlined /></button>
+                      <button type="button" className="danger" onClick={(e) => { e.stopPropagation(); setPendingDelete(item) }}><Trash2 size={12.5} strokeWidth={1.8} /></button>
                     </Tooltip>
                   </div>
                 </div>

@@ -17,7 +17,6 @@ import {
   Activity,
   ArrowLeftRight,
   HardDriveDownload,
-  Terminal,
 } from 'lucide-react'
 import { useAppStore, OPEN_CONNECTION_MANAGER_EVENT } from '../../stores/app.store'
 import { useConnection } from '../../hooks/useConnection'
@@ -404,7 +403,7 @@ export default function Sidebar() {
               useTabStore.getState().addQueryTab(activeConnection.id, selectedDatabase || undefined)
             }}
           >
-            <Terminal size={13.5} strokeWidth={1.7} />
+            <Plus size={14} strokeWidth={2.2} />
             <span>新建查询</span>
             <span className="sidebar-new-query-kbd">Ctrl N</span>
           </button>
@@ -450,30 +449,24 @@ export default function Sidebar() {
         <ConnectionTree filterText={debouncedSearch} />
       </div>
 
-      {/* Quiet Bottom Utility Dock */}
+      {/* Floating Frosted iOS Bottom Utility Dock */}
       <div className="sidebar-dock">
-        <div className="sidebar-dock-group">
-          <Tooltip title="导入导出" placement="top">
-            <button type="button" className="sidebar-dock-btn" onClick={() => useTabStore.getState().addToolTab('import-export')}>
-              <ArrowLeftRight size={14} strokeWidth={1.65} />
-            </button>
-          </Tooltip>
-          <Tooltip title="备份恢复" placement="top">
-            <button type="button" className="sidebar-dock-btn" onClick={() => useTabStore.getState().addToolTab('backup')}>
-              <HardDriveDownload size={14} strokeWidth={1.65} />
-            </button>
-          </Tooltip>
-          <Tooltip title="性能监控" placement="top">
-            <button type="button" className="sidebar-dock-btn" onClick={() => useTabStore.getState().addToolTab('performance')}>
-              <Activity size={14} strokeWidth={1.65} />
-            </button>
-          </Tooltip>
-        </div>
-        <Tooltip title="管理连接" placement="top">
-          <button type="button" className="sidebar-dock-btn" onClick={openConnManager}>
-            <Settings size={14} strokeWidth={1.65} />
-          </button>
-        </Tooltip>
+        <button type="button" className="sidebar-dock-btn" title="导入导出" onClick={() => useTabStore.getState().addToolTab('import-export')}>
+          <ArrowLeftRight size={14.5} strokeWidth={1.65} />
+          <span>导入导出</span>
+        </button>
+        <button type="button" className="sidebar-dock-btn" title="备份恢复" onClick={() => useTabStore.getState().addToolTab('backup')}>
+          <HardDriveDownload size={14.5} strokeWidth={1.65} />
+          <span>备份恢复</span>
+        </button>
+        <button type="button" className="sidebar-dock-btn" title="性能监控" onClick={() => useTabStore.getState().addToolTab('performance')}>
+          <Activity size={14.5} strokeWidth={1.65} />
+          <span>性能监控</span>
+        </button>
+        <button type="button" className="sidebar-dock-btn" title="连接管理" onClick={openConnManager}>
+          <Settings size={14.5} strokeWidth={1.65} />
+          <span>连接管理</span>
+        </button>
       </div>
 
       {showConnManager && (

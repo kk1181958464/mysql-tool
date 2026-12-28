@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { Modal, Input, Button, Space, Tag, Select, Empty, Popconfirm } from '../../components/ui'
-import { PlusOutlined, DeleteOutlined, EditOutlined } from '@ant-design/icons'
+import { Plus, Trash2, Pencil } from 'lucide-react'
 import { api } from '../../utils/ipc'
 import type { Snippet } from '../../../../shared/types/query'
 const uuid = () => crypto.randomUUID()
@@ -83,7 +83,7 @@ export const SnippetManager: React.FC<Props> = ({ open, onClose, onInsert }) => 
           onChange={(e) => setSearch(e.target.value)}
           style={{ width: 300 }}
         />
-        <Button onClick={openNew}><PlusOutlined /> 新建</Button>
+        <Button variant="primary" size="small" onClick={openNew}><Plus size={13.5} strokeWidth={2} /> 新建</Button>
       </Space>
 
       {formOpen ? (
@@ -105,7 +105,7 @@ export const SnippetManager: React.FC<Props> = ({ open, onClose, onInsert }) => 
             <textarea
               className="ui-input"
               rows={6}
-              style={{ fontFamily: 'monospace', width: '100%', resize: 'vertical' }}
+              style={{ fontFamily: 'var(--font-mono)', width: '100%', padding: '10px 12px', borderRadius: 11, background: 'var(--bg-inset)', border: '1px solid transparent', resize: 'vertical' }}
               value={form.sqlText}
               onChange={(e) => setForm({ ...form, sqlText: e.target.value })}
             />
@@ -122,19 +122,19 @@ export const SnippetManager: React.FC<Props> = ({ open, onClose, onInsert }) => 
           {filtered.map((item) => (
             <div
               key={item.id}
-              style={{ padding: '8px 12px', border: '1px solid var(--border-color)', borderRadius: 6, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
+              style={{ padding: '10px 14px', border: '1px solid var(--border-light)', borderRadius: 12, background: 'var(--bg-inset)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
               onClick={() => onInsert(item.sqlText)}
             >
               <div>
-                <div style={{ fontWeight: 500 }}>{item.name} <Tag>{item.category}</Tag></div>
-                <div style={{ fontFamily: 'monospace', fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
+                <div style={{ fontWeight: 500, display: 'flex', alignItems: 'center', gap: 6 }}>{item.name} <Tag>{item.category}</Tag></div>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
                   {item.sqlText.substring(0, 80)}{item.sqlText.length > 80 ? '...' : ''}
                 </div>
               </div>
               <Space>
-                <Button size="small" onClick={(e) => { e.stopPropagation(); openEdit(item) }}><EditOutlined /></Button>
+                <Button size="small" variant="text" onClick={(e) => { e.stopPropagation(); openEdit(item) }}><Pencil size={13} strokeWidth={1.75} /></Button>
                 <Popconfirm title="确定删除？" onConfirm={() => handleDelete(item.id)}>
-                  <Button size="small" type="danger" onClick={(e) => e.stopPropagation()}><DeleteOutlined /></Button>
+                  <Button size="small" variant="text" className="danger-text-btn" onClick={(e) => e.stopPropagation()}><Trash2 size={13} strokeWidth={1.75} /></Button>
                 </Popconfirm>
               </Space>
             </div>

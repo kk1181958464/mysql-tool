@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react'
 import { Table, Button, Modal, Space, Tag, Input, Select, Switch, Alert, Popconfirm, Toast } from '../../components/ui'
-import { PlusOutlined, EyeOutlined, DeleteOutlined, PauseCircleOutlined, PlayCircleOutlined } from '@ant-design/icons'
+import { Plus, Eye, Trash2, PauseCircle, PlayCircle } from 'lucide-react'
 import type { EventInfo } from '../../../../shared/types/metadata'
 import { useConnectionStore } from '../../stores/connection.store'
 import { useAppStore } from '../../stores/app.store'
@@ -69,11 +69,11 @@ const EventManager: React.FC = () => {
     { title: '间隔', dataIndex: 'interval', key: 'interval', width: 120 },
     { title: '操作', key: 'action', width: 220, render: (_: any, r: EventInfo) => (
       <Space>
-        <Button size="small" icon={<EyeOutlined />} onClick={() => setViewSql(r.body)}>查看</Button>
-        <Button size="small" icon={r.status === 'ENABLED' ? <PauseCircleOutlined /> : <PlayCircleOutlined />}
+        <Button size="small" icon={<Eye size={12.5} strokeWidth={1.75} />} onClick={() => setViewSql(r.body)}>查看</Button>
+        <Button size="small" icon={r.status === 'ENABLED' ? <PauseCircle size={12.5} strokeWidth={1.75} /> : <PlayCircle size={12.5} strokeWidth={1.75} />}
           onClick={() => toggleEvent(r.name, r.status !== 'ENABLED')}>{r.status === 'ENABLED' ? '禁用' : '启用'}</Button>
         <Popconfirm title={`确定删除事件 ${r.name}？`} onConfirm={() => drop(r.name)}>
-          <Button size="small" danger icon={<DeleteOutlined />}>删除</Button>
+          <Button size="small" danger icon={<Trash2 size={12.5} strokeWidth={1.75} />}>删除</Button>
         </Popconfirm>
       </Space>
     )},
@@ -85,7 +85,7 @@ const EventManager: React.FC = () => {
       {error && <ErrorNotice key={error} error={error} onClose={() => setError(null)} style={{ marginBottom: 12 }} />}
       <Toast open={Boolean(success)} message={success} type="success" />
       <div style={{ marginBottom: 12 }}>
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => {
+        <Button type="primary" icon={<Plus size={13.5} strokeWidth={2} />} onClick={() => {
           setForm({ name: '', type: 'RECURRING', atDatetime: '', everyInterval: 1, everyUnit: 'DAY', starts: '', ends: '', body: '', enabled: true })
           setModalOpen(true)
         }}>新建事件</Button>
@@ -118,7 +118,7 @@ const EventManager: React.FC = () => {
       </Modal>
 
       <Modal title="事件代码" open={!!viewSql} onClose={() => setViewSql(null)} footer={null} width={600}>
-        <pre style={{ maxHeight: 400, overflow: 'auto', background: 'var(--bg-hover)', padding: 12, borderRadius: 6, fontSize: 13 }}>{viewSql}</pre>
+        <pre style={{ maxHeight: 400, overflow: 'auto', background: 'var(--bg-editor)', border: '1px solid var(--border-light)', padding: 14, borderRadius: 12, fontSize: 12.5, fontFamily: 'var(--font-mono)' }}>{viewSql}</pre>
       </Modal>
     </div>
   )
